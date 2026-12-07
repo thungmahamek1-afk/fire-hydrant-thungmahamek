@@ -1,0 +1,416 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>ระบบตรวจเช็คประปาหัวแดง (Real-time) - สดพ.ทุ่งมหาเมฆ</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Sarabun:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+    <style>
+        body { font-family: 'Sarabun', sans-serif; -webkit-tap-highlight-color: transparent; }
+    </style>
+</head>
+<body class="bg-slate-100 text-slate-800 min-h-screen pb-12">
+
+    <!-- Header -->
+    <header class="bg-gradient-to-r from-red-700 via-rose-700 to-red-800 text-white shadow-md sticky top-0 z-30">
+        <div class="max-w-md sm:max-w-2xl mx-auto px-4 py-3 flex items-center justify-between">
+            <div class="flex items-center space-x-2.5">
+                <div class="bg-white/10 p-2 rounded-xl border border-white/20">
+                    <svg xmlns="http://www.w3.org/2000/svg" class="h-6 w-6 text-red-200" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                      <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17.657 16.657L13.414 20.9a1.998 1.998 0 01-2.827 0l-4.244-4.243a8 8 0 1111.314 0z" />
+                      <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 11a3 3 0 11-6 0 3 3 0 016 0z" />
+                    </svg>
+                </div>
+                <div>
+                    <h1 class="text-base sm:text-lg font-bold tracking-tight">ระบบตรวจเช็คประปาหัวแดง</h1>
+                    <p class="text-[11px] text-red-100 flex items-center gap-1.5">
+                        <span id="syncDot" class="w-2 h-2 rounded-full bg-emerald-400 animate-pulse"></span>
+                        <span id="syncText">เชื่อมต่อ Google Sheets (Real-time)</span>
+                    </p>
+                </div>
+            </div>
+            <button onclick="fetchDataFromSheets()" class="bg-white/15 hover:bg-white/25 text-white px-3 py-1.5 rounded-xl text-xs font-semibold transition flex items-center gap-1 border border-white/20">
+                🔄 รีเฟรช
+            </button>
+        </div>
+    </header>
+
+    <main class="max-w-md sm:max-w-2xl mx-auto px-3 sm:px-4 mt-4 space-y-4">
+
+        <!-- Stats Cards -->
+        <div class="grid grid-cols-3 gap-2.5">
+            <div onclick="filterByStatus('all')" class="bg-white p-3 rounded-2xl shadow-sm border border-slate-200 cursor-pointer text-center active:scale-95 transition">
+                <p class="text-[11px] font-medium text-slate-500">ทั้งหมด</p>
+                <h3 id="stat-total" class="text-xl font-bold text-slate-800 mt-0.5">-</h3>
+            </div>
+            <div onclick="filterByStatus('ปกติ')" class="bg-white p-3 rounded-2xl shadow-sm border border-slate-200 cursor-pointer text-center active:scale-95 transition">
+                <p class="text-[11px] font-medium text-emerald-600">ปกติ</p>
+                <h3 id="stat-normal" class="text-xl font-bold text-emerald-700 mt-0.5">-</h3>
+            </div>
+            <div onclick="filterByStatus('ชำรุด')" class="bg-white p-3 rounded-2xl shadow-sm border border-slate-200 cursor-pointer text-center active:scale-95 transition">
+                <p class="text-[11px] font-medium text-sky-600">ชำรุด</p>
+                <h3 id="stat-broken" class="text-xl font-bold text-sky-700 mt-0.5">-</h3>
+            </div>
+        </div>
+
+        <!-- Search & Filter -->
+        <div class="bg-white rounded-2xl shadow-sm border border-slate-200 p-3 space-y-2.5">
+            <input type="text" id="searchInput" onkeyup="applyFilters()" placeholder="🔍 ค้นหา No., รหัส FH, ถนน, ซอย..." class="w-full bg-slate-50 border border-slate-200 rounded-xl px-3.5 py-2 text-xs sm:text-sm focus:outline-none focus:ring-2 focus:ring-red-500">
+            <div class="flex items-center justify-between text-xs text-slate-600 pt-1 border-t border-slate-100 px-1">
+                <div class="flex items-center gap-3">
+                    <span class="flex items-center gap-1 cursor-pointer" onclick="filterByStatus('ปกติ')"><span class="w-2.5 h-2.5 rounded-full bg-emerald-500"></span> ปกติ</span>
+                    <span class="flex items-center gap-1 cursor-pointer" onclick="filterByStatus('ชำรุด')"><span class="w-2.5 h-2.5 rounded-full bg-sky-500"></span> ชำรุด</span>
+                </div>
+                <span class="cursor-pointer font-semibold text-red-600" onclick="filterByStatus('all')">แสดงทั้งหมด</span>
+            </div>
+        </div>
+
+        <!-- Loading Indicator -->
+        <div id="loadingBox" class="text-center py-10 space-y-2">
+            <div class="w-8 h-8 border-4 border-red-600 border-t-transparent rounded-full animate-spin mx-auto"></div>
+            <p class="text-xs text-slate-500 font-medium">กำลังดึงข้อมูลล่าสุดจาก Google Sheets...</p>
+        </div>
+
+        <!-- List Section -->
+        <div id="listSection" class="space-y-3 hidden">
+            <div class="flex justify-between items-center px-1">
+                <h3 id="list-count" class="text-xs sm:text-sm font-bold text-slate-700">รายการหัวจ่ายน้ำ</h3>
+                <span id="lastSyncTime" class="text-[11px] text-slate-400"></span>
+            </div>
+            <div id="hydrantsList" class="space-y-3"></div>
+        </div>
+
+    </main>
+
+    <!-- Inspect Modal -->
+    <div id="inspectModal" class="fixed inset-0 bg-slate-900/70 backdrop-blur-xs z-50 hidden flex items-end sm:items-center justify-center sm:p-4">
+        <div class="bg-white rounded-t-3xl sm:rounded-3xl shadow-2xl w-full max-w-lg overflow-hidden max-h-[92vh] flex flex-col">
+            <div class="bg-gradient-to-r from-red-700 to-rose-700 px-5 py-3.5 text-white flex justify-between items-center shrink-0">
+                <div>
+                    <h3 class="font-bold text-sm sm:text-base" id="modalTitle">บันทึกผลการตรวจเช็ค</h3>
+                    <p class="text-[11px] text-red-100" id="modalSubtitle"></p>
+                </div>
+                <button onclick="closeModal()" class="text-white/80 hover:text-white p-1">✕</button>
+            </div>
+            
+            <form id="inspectForm" onsubmit="saveInspection(event)" class="p-4 sm:p-6 space-y-3.5 overflow-y-auto flex-1">
+                <div class="bg-slate-50 p-3 rounded-xl border border-slate-200 text-xs text-slate-600 space-y-0.5">
+                    <p id="modalLocationText" class="font-medium text-slate-800"></p>
+                    <p id="modalCoordsText" class="text-[11px] text-slate-400"></p>
+                </div>
+
+                <div>
+                    <label class="block text-xs font-semibold text-slate-700 mb-1">สถานะหัวจ่ายน้ำ *</label>
+                    <div class="grid grid-cols-2 gap-2.5">
+                        <button type="button" id="btnStatusNormal" onclick="selectStatus('ปกติ')" class="py-2.5 px-3 rounded-xl border-2 font-medium text-xs sm:text-sm flex items-center justify-center gap-1.5 transition">
+                            <span class="w-2 h-2 rounded-full bg-emerald-500"></span> ปกติ
+                        </button>
+                        <button type="button" id="btnStatusBroken" onclick="selectStatus('ชำรุด')" class="py-2.5 px-3 rounded-xl border-2 font-medium text-xs sm:text-sm flex items-center justify-center gap-1.5 transition">
+                            <span class="w-2 h-2 rounded-full bg-sky-500"></span> ชำรุด
+                        </button>
+                    </div>
+                    <input type="hidden" id="selectedStatus" value="ปกติ">
+                </div>
+
+                <div>
+                    <label class="block text-xs font-semibold text-slate-700 mb-1">ผลการตรวจสอบสภาพ *</label>
+                    <select id="detailPreset" onchange="onPresetChange()" class="w-full bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-xs sm:text-sm mb-1.5">
+                        <option value="ใช้การได้ปกติ">ใช้การได้ปกติ (น้ำไหลแรง วาล์วเปิด-ปิดสะดวก)</option>
+                        <option value="ฝาเปิดอยู่บนพื้นผิวถนนถูกรถวิ่งกดทับจนวาล์วเปิดเอียง">ฝาเปิดอยู่บนพื้นผิวถนนถูกรถวิ่งกดทับจนวาล์วเปิดเอียง</option>
+                        <option value="บ่อวาล์วลึก อุปกรณ์เปิดวาล์วลงไปไม่ถึงวาล์วเปิด">บ่อวาล์วลึก อุปกรณ์เปิดวาล์วลงไปไม่ถึงวาล์วเปิด</option>
+                        <option value="วาล์วลอย ไม่มีบ่อวาล์ว">วาล์วลอย ไม่มีบ่อวาล์ว</option>
+                        <option value="ไม่มีบ่อวาล์ว การประปาฯ ดำเนินการติดตั้งแล้ว">ไม่มีบ่อวาล์ว การประปาฯ ดำเนินการติดตั้งแล้ว</option>
+                        <option value="ชำรุด อยู่ระหว่างดำเนินการซ่อมแซม">ชำรุด อยู่ระหว่างดำเนินการซ่อมแซม</option>
+                        <option value="อื่นๆ">ระบุรายละเอียดเพิ่มเติม...</option>
+                    </select>
+                    <textarea id="editDetail" rows="2" class="w-full bg-slate-50 border border-slate-200 rounded-xl p-2.5 text-xs sm:text-sm" placeholder="รายละเอียดเพิ่มเติม..."></textarea>
+                </div>
+
+                <!-- Photo Capture (ย่อขนาดอัตโนมัติก่อนส่งเข้า Drive) -->
+                <div>
+                    <label class="block text-xs font-semibold text-slate-700 mb-1">ถ่ายภาพหน้างาน (บันทึกลง Google Drive)</label>
+                    <label class="w-full bg-slate-100 hover:bg-slate-200 text-slate-700 px-3 py-2.5 rounded-xl border border-slate-200 text-xs font-semibold cursor-pointer flex items-center justify-center gap-1.5">
+                        📷 เปิดกล้อง / เลือกรูปภาพ
+                        <input type="file" id="photoInput" accept="image/*" capture="environment" onchange="processPhoto(event)" class="hidden">
+                    </label>
+                    <div id="photoPreviewContainer" class="mt-2 hidden relative w-fit">
+                        <img id="photoPreview" class="h-24 rounded-xl border border-slate-200 object-cover">
+                        <button type="button" onclick="removePhoto()" class="absolute -top-2 -right-2 bg-red-600 text-white rounded-full w-5 h-5 text-xs flex items-center justify-center shadow">✕</button>
+                    </div>
+                </div>
+
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                    <div>
+                        <label class="block text-xs font-semibold text-slate-700 mb-1">วันที่ตรวจเช็ค</label>
+                        <input type="text" id="editDate" readonly class="w-full bg-slate-100 border border-slate-200 rounded-xl px-3 py-2 text-xs sm:text-sm text-slate-600">
+                    </div>
+                    <div>
+                        <label class="block text-xs font-semibold text-slate-700 mb-1">ผู้ตรวจสอบ *</label>
+                        <select id="editInspector" required class="w-full bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-xs sm:text-sm"></select>
+                    </div>
+                </div>
+
+                <div class="pt-3 border-t border-slate-100 flex justify-end gap-2">
+                    <button type="button" onclick="closeModal()" class="px-4 py-2 rounded-xl border border-slate-200 text-slate-600 text-xs sm:text-sm font-semibold">ยกเลิก</button>
+                    <button type="submit" id="btnSubmit" class="px-5 py-2 rounded-xl bg-red-600 hover:bg-red-700 text-white text-xs sm:text-sm font-semibold shadow flex items-center gap-1.5">
+                        💾 บันทึกลง Google Sheets
+                    </button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <script>
+        // ==========================================
+        // นำ URL จากขั้นตอนที่ 2 มาวางตรงนี้ครับ
+        // ==========================================
+        const APPS_SCRIPT_URL = "https://script.google.com/macros/s/AKfycbyWUPfkV0QtHHb5D2Vxx-pfmFLKKWNxKRtZ9GMzb1xB8yFd4oeHiDM0ki1QKTU2B2Xjqg/exec";
+
+        const inspectorsList = [
+            "นายอานนท์ เดิมรัตนกุล", "นายสุเทพ ทับทิมศรี", "นายนาวิน สุทำ",
+            "นายเจษฎาภรณ์ อุ้มบุญ", "นายนริศ มูลอ้น", "นายปิยะพงษ์ จันทรเสนา",
+            "นายจิรภัทร กันทะสอน", "นายณรงค์ ยิ่งยงค์", "นายธนวัฒน์ ขนอนคราม",
+            "นายณัฐพล สมบุญจันทร์"
+        ];
+
+        let hydrantsData = [];
+        let currentFilter = 'all';
+        let activeItem = null;
+        let compressedBase64 = null;
+
+        function initApp() {
+            const select = document.getElementById('editInspector');
+            inspectorsList.forEach(name => {
+                const opt = document.createElement('option');
+                opt.value = name;
+                opt.textContent = name;
+                select.appendChild(opt);
+            });
+            fetchDataFromSheets();
+            // ตั้งเวลาดึงข้อมูลอัตโนมัติทุกๆ 30 วินาที (Real-time Polling)
+            setInterval(() => fetchDataFromSheets(true), 30000);
+        }
+
+        async function fetchDataFromSheets(isSilent = false) {
+            if (!isSilent) {
+                document.getElementById('loadingBox').classList.remove('hidden');
+            }
+            try {
+                const response = await fetch(APPS_SCRIPT_URL);
+                const json = await response.json();
+                if (json.status === 'success') {
+                    hydrantsData = json.data;
+                    applyFilters();
+                    document.getElementById('loadingBox').classList.add('hidden');
+                    document.getElementById('listSection').classList.remove('hidden');
+                    const now = new Date().toLocaleTimeString('th-TH', { hour: '2-digit', minute: '2-digit', second: '2-digit' });
+                    document.getElementById('lastSyncTime').innerText = `อัปเดตล่าสุด: ${now}`;
+                }
+            } catch (err) {
+                console.error(err);
+                document.getElementById('syncText').innerText = "การเชื่อมต่อขัดข้อง (ตรวจสอบ URL)";
+                document.getElementById('syncDot').className = "w-2 h-2 rounded-full bg-amber-400";
+            }
+        }
+
+        function renderHydrants(data) {
+            const listContainer = document.getElementById('hydrantsList');
+            listContainer.innerHTML = '';
+
+            let normalCount = 0, brokenCount = 0;
+            hydrantsData.forEach(item => {
+                if (item.status === 'ปกติ') normalCount++;
+                else brokenCount++;
+            });
+
+            data.forEach((item) => {
+                const card = document.createElement('div');
+                card.className = "bg-white rounded-2xl p-3.5 border border-slate-200 shadow-sm flex flex-col gap-2.5";
+                
+                const statusBadge = item.status === 'ปกติ' 
+                    ? `<span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-semibold bg-emerald-50 text-emerald-700"><span class="w-1.5 h-1.5 rounded-full bg-emerald-500"></span> ปกติ</span>`
+                    : `<span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-semibold bg-sky-50 text-sky-700"><span class="w-1.5 h-1.5 rounded-full bg-sky-500"></span> ชำรุด</span>`;
+
+                const photoHtml = item.photo 
+                    ? `<div class="mt-1"><a href="${item.photo}" target="_blank"><img src="${item.photo}" class="h-20 rounded-lg border border-slate-200 object-cover"></a></div>` 
+                    : '';
+
+                card.innerHTML = `
+                    <div class="space-y-1">
+                        <div class="flex justify-between items-start gap-2">
+                            <div class="flex items-center gap-1.5 flex-wrap">
+                                <span class="bg-slate-100 text-slate-700 font-bold px-2 py-0.5 rounded text-[11px] font-mono">No. ${item.no}</span>
+                                <h4 class="font-bold text-slate-800 text-sm font-mono">${item.code}</h4>
+                            </div>
+                            <div class="flex items-center gap-1.5 shrink-0">
+                                <span class="text-[11px] font-semibold px-1.5 py-0.5 bg-slate-100 text-slate-600 rounded">MIS #${item.mis}</span>
+                                ${statusBadge}
+                            </div>
+                        </div>
+                        <p class="text-xs text-slate-600">ถนน: <span class="font-medium text-slate-800">${item.road}</span> ${item.soi !== '-' ? '| ซอย: ' + item.soi : ''}</p>
+                        <p class="text-xs text-slate-500">แขวง${item.subdistrict} เขต${item.district} ${item.community !== '-' ? '• ' + item.community : ''}</p>
+                        <p class="text-xs text-slate-500">ผลตรวจ: <span class="text-slate-700 font-medium">${item.detail}</span></p>
+                        ${photoHtml}
+                    </div>
+                    <div class="pt-2.5 border-t border-slate-100 flex items-center justify-between gap-2">
+                        <span class="text-[11px] text-slate-400 truncate max-w-[160px]">${item.date} • ${item.inspector}</span>
+                        <div class="flex items-center gap-1.5">
+                            <a href="https://www.google.com/maps/dir/?api=1&destination=${item.lat},${item.lng}" target="_blank" class="bg-blue-50 text-blue-700 px-3 py-1.5 rounded-xl text-xs font-semibold">🧭 นำทาง</a>
+                            <button onclick="openInspectModal('${item.code}')" class="bg-red-600 text-white px-3 py-1.5 rounded-xl text-xs font-semibold shadow-xs">📝 ตรวจเช็ค</button>
+                        </div>
+                    </div>
+                `;
+                listContainer.appendChild(card);
+            });
+
+            document.getElementById('stat-total').innerText = hydrantsData.length;
+            document.getElementById('stat-normal').innerText = normalCount;
+            document.getElementById('stat-broken').innerText = brokenCount;
+            document.getElementById('list-count').innerText = `รายการหัวจ่ายน้ำ (${data.length})`;
+        }
+
+        function filterByStatus(status) {
+            currentFilter = status;
+            applyFilters();
+        }
+
+        function applyFilters() {
+            const kw = document.getElementById('searchInput').value.toLowerCase();
+            const filtered = hydrantsData.filter(item => {
+                const matchStatus = currentFilter === 'all' || item.status === currentFilter;
+                const matchKw = String(item.code).toLowerCase().includes(kw) ||
+                                String(item.no).includes(kw) ||
+                                String(item.road).toLowerCase().includes(kw) ||
+                                String(item.soi).toLowerCase().includes(kw) ||
+                                String(item.community).toLowerCase().includes(kw);
+                return matchStatus && matchKw;
+            });
+            renderHydrants(filtered);
+        }
+
+        function openInspectModal(code) {
+            activeItem = hydrantsData.find(h => h.code === code);
+            if (!activeItem) return;
+
+            document.getElementById('modalTitle').innerText = `ตรวจเช็คหัวจ่ายน้ำ (No. ${activeItem.no})`;
+            document.getElementById('modalSubtitle').innerText = `รหัส: ${activeItem.code} | MIS #${activeItem.mis}`;
+            document.getElementById('modalLocationText').innerText = `ถนน${activeItem.road} ${activeItem.soi !== '-' ? 'ซอย ' + activeItem.soi : ''} แขวง${activeItem.subdistrict}`;
+            document.getElementById('modalCoordsText').innerText = `พิกัด: ${activeItem.lat}, ${activeItem.lng}`;
+
+            selectStatus(activeItem.status);
+            document.getElementById('editDetail').value = activeItem.detail || '';
+            document.getElementById('editDate').value = new Date().toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: '2-digit' }).replace(/ /g, '-');
+            if (inspectorsList.includes(activeItem.inspector)) {
+                document.getElementById('editInspector').value = activeItem.inspector;
+            }
+
+            compressedBase64 = null;
+            if (activeItem.photo) {
+                document.getElementById('photoPreview').src = activeItem.photo;
+                document.getElementById('photoPreviewContainer').classList.remove('hidden');
+            } else {
+                document.getElementById('photoPreviewContainer').classList.add('hidden');
+                document.getElementById('photoInput').value = '';
+            }
+
+            document.getElementById('inspectModal').classList.remove('hidden');
+        }
+
+        function closeModal() {
+            document.getElementById('inspectModal').classList.add('hidden');
+            activeItem = null;
+        }
+
+        // ย่อขนาดรูปภาพอัตโนมัติบนมือถือเพื่อให้ส่งเข้า Google Drive ได้รวดเร็ว
+        function processPhoto(event) {
+            const file = event.target.files[0];
+            if (!file) return;
+            const reader = new FileReader();
+            reader.onload = function(e) {
+                const img = new Image();
+                img.onload = function() {
+                    const canvas = document.createElement('canvas');
+                    const MAX_WIDTH = 800;
+                    const scale = MAX_WIDTH / img.width;
+                    canvas.width = MAX_WIDTH;
+                    canvas.height = img.height * scale;
+                    const ctx = canvas.getContext('2d');
+                    ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+                    compressedBase64 = canvas.toDataURL('image/jpeg', 0.75);
+                    document.getElementById('photoPreview').src = compressedBase64;
+                    document.getElementById('photoPreviewContainer').classList.remove('hidden');
+                };
+                img.src = e.target.result;
+            };
+            reader.readAsDataURL(file);
+        }
+
+        function removePhoto() {
+            compressedBase64 = null;
+            if (activeItem) activeItem.photo = '';
+            document.getElementById('photoInput').value = '';
+            document.getElementById('photoPreviewContainer').classList.add('hidden');
+        }
+
+        function selectStatus(status) {
+            document.getElementById('selectedStatus').value = status;
+            const btnNormal = document.getElementById('btnStatusNormal');
+            const btnBroken = document.getElementById('btnStatusBroken');
+            if (status === 'ปกติ') {
+                btnNormal.className = "py-2.5 px-3 rounded-xl border-2 border-emerald-500 bg-emerald-50 text-emerald-700 font-bold text-xs sm:text-sm flex items-center justify-center gap-1.5";
+                btnBroken.className = "py-2.5 px-3 rounded-xl border-2 border-slate-200 bg-white text-slate-600 font-medium text-xs sm:text-sm flex items-center justify-center gap-1.5";
+            } else {
+                btnNormal.className = "py-2.5 px-3 rounded-xl border-2 border-slate-200 bg-white text-slate-600 font-medium text-xs sm:text-sm flex items-center justify-center gap-1.5";
+                btnBroken.className = "py-2.5 px-3 rounded-xl border-2 border-sky-500 bg-sky-50 text-sky-700 font-bold text-xs sm:text-sm flex items-center justify-center gap-1.5";
+            }
+        }
+
+        function onPresetChange() {
+            const val = document.getElementById('detailPreset').value;
+            document.getElementById('editDetail').value = val !== 'อื่นๆ' ? val : '';
+        }
+
+        async function saveInspection(e) {
+            e.preventDefault();
+            if (!activeItem) return;
+
+            const btn = document.getElementById('btnSubmit');
+            btn.disabled = true;
+            btn.innerHTML = '⏳ กำลังบันทึก...';
+
+            const payload = {
+                code: activeItem.code,
+                status: document.getElementById('selectedStatus').value,
+                detail: document.getElementById('editDetail').value,
+                date: document.getElementById('editDate').value,
+                inspector: document.getElementById('editInspector').value,
+                photoBase64: compressedBase64,
+                existingPhoto: activeItem.photo
+            };
+
+            try {
+                const response = await fetch(APPS_SCRIPT_URL, {
+                    method: 'POST',
+                    body: JSON.stringify(payload)
+                });
+                const res = await response.json();
+                if (res.status === 'success') {
+                    closeModal();
+                    await fetchDataFromSheets(true);
+                    alert('✅ บันทึกข้อมูลและอัปเดตลง Google Sheets เรียบร้อยแล้ว!');
+                } else {
+                    alert('เกิดข้อผิดพลาด: ' + res.message);
+                }
+            } catch (err) {
+                alert('ไม่สามารถเชื่อมต่อเซิร์ฟเวอร์ได้ กรุณาตรวจสอบอินเทอร์เน็ต');
+            } finally {
+                btn.disabled = false;
+                btn.innerHTML = '💾 บันทึกลง Google Sheets';
+            }
+        }
+
+        window.onload = initApp;
+    </script>
+</body>
+</html>
