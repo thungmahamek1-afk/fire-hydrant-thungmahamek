@@ -8,7 +8,1144 @@
     <link href="https://fonts.googleapis.com/css2?family=Sarabun:wght@300;400;500;600;700&display=swap" rel="stylesheet">
     <style>
         body { font-family: 'Sarabun', sans-serif; -webkit-tap-highlight-color: transparent; }
+    </style><!DOCTYPE html>
+<html lang="th">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>ระบบตรวจเช็คประปาหัวแดงและออกรายงาน (Real-time) - สดพ.ทุ่งมหาเมฆ</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Sarabun:ital,wght@0,300;0,400;0,500;0,600;0,700;1,400&display=swap" rel="stylesheet">
+    <style>
+        body { font-family: 'Sarabun', sans-serif; -webkit-tap-highlight-color: transparent; }
+
+        /* สำหรับการพิมพ์ / Save as PDF ขนาด A4 */
+        @media print {
+            @page {
+                size: A4 portrait;
+                margin: 12mm 14mm;
+            }
+            html, body {
+                background: #ffffff !important;
+                color: #000000 !important;
+                padding: 0 !important;
+                margin: 0 !important;
+                width: 100% !important;
+            }
+            .no-print {
+                display: none !important;
+            }
+            #reportModal {
+                position: static !important;
+                display: block !important;
+                background: transparent !important;
+                padding: 0 !important;
+                overflow: visible !important;
+            }
+            #reportModalBox {
+                box-shadow: none !important;
+                border-radius: 0 !important;
+                max-width: 100% !important;
+                max-height: none !important;
+                overflow: visible !important;
+            }
+            #reportScrollArea {
+                overflow: visible !important;
+                padding: 0 !important;
+                background: #ffffff !important;
+            }
+            .a4-paper {
+                box-shadow: none !important;
+                border: none !important;
+                padding: 0 !important;
+                width: 100% !important;
+                max-width: 100% !important;
+                min-width: 0 !important;
+            }
+        }
+
+        /* การจัดหน้าและตัวอักษรเอกสารราชการ A4 */
+        .a4-paper {
+            font-family: 'Sarabun', sans-serif;
+            color: #000000;
+            font-size: 14.5px;
+            line-height: 1.55;
+            letter-spacing: 0.01em;
+            word-break: keep-all;
+            overflow-wrap: break-word;
+            width: 210mm;
+            min-width: 210mm;
+            box-sizing: border-box;
+        }
+        .form-line {
+            display: flex;
+            align-items: baseline;
+            flex-wrap: wrap;
+            gap: 6px;
+            margin-bottom: 6px;
+        }
+        .form-field {
+            display: inline-flex;
+            align-items: baseline;
+            gap: 4px;
+            white-space: nowrap;
+        }
+        .form-field-grow {
+            display: inline-flex;
+            align-items: baseline;
+            gap: 4px;
+            flex: 1 1 auto;
+            min-width: 220px;
+        }
+        .dotted-value {
+            border-bottom: 1px dotted #000000;
+            padding: 0 8px 1px 8px;
+            font-weight: 600;
+            color: #000000;
+            display: inline-block;
+            text-align: center;
+            min-width: 70px;
+            line-height: 1.3;
+        }
+        .dotted-value-left {
+            border-bottom: 1px dotted #000000;
+            padding: 0 8px 1px 8px;
+            font-weight: 600;
+            color: #000000;
+            display: inline-block;
+            text-align: left;
+            flex: 1;
+            line-height: 1.3;
+            white-space: normal;
+        }
+        .official-table {
+            width: 100%;
+            border-collapse: collapse;
+            table-layout: fixed;
+            font-size: 14px;
+            line-height: 1.4;
+        }
+        .official-table th, .official-table td {
+            border: 1px solid #000000;
+            padding: 5px 8px;
+            vertical-align: middle;
+            word-wrap: break-word;
+        }
+        .official-table th {
+            font-weight: 700;
+            background-color: #f8fafc;
+        }
+        .chk-box {
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            width: 13px;
+            height: 13px;
+            border: 1px solid #000000;
+            font-size: 11px;
+            font-weight: 700;
+            line-height: 1;
+            margin-right: 4px;
+            vertical-align: middle;
+        }
+        .sig-dotted {
+            display: inline-block;
+            border-bottom: 1px dotted #000000;
+            min-width: 175px;
+            padding: 0 6px 1px 6px;
+            text-align: center;
+        }
     </style>
+</head>
+<body class="bg-slate-100 text-slate-800 min-h-screen pb-12">
+
+    <!-- Header -->
+    <header class="no-print bg-gradient-to-r from-red-700 via-rose-700 to-red-800 text-white shadow-md sticky top-0 z-30">
+        <div class="max-w-md sm:max-w-2xl mx-auto px-4 py-3 flex items-center justify-between">
+            <div class="flex items-center space-x-2.5">
+                <div class="bg-white/10 p-2 rounded-xl border border-white/20">
+                    <svg xmlns="http://www.w3.org/2000/svg" class="h-6 w-6 text-red-200" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                      <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17.657 16.657L13.414 20.9a1.998 1.998 0 01-2.827 0l-4.244-4.243a8 8 0 1111.314 0z" />
+                      <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 11a3 3 0 11-6 0 3 3 0 016 0z" />
+                    </svg>
+                </div>
+                <div>
+                    <h1 class="text-base sm:text-lg font-bold tracking-tight">ระบบตรวจเช็คประปาหัวแดง</h1>
+                    <p class="text-[11px] text-red-100 flex items-center gap-1.5">
+                        <span id="syncDot" class="w-2 h-2 rounded-full bg-emerald-400 animate-pulse"></span>
+                        <span id="syncText">สถานีดับเพลิงและกู้ภัยทุ่งมหาเมฆ</span>
+                    </p>
+                </div>
+            </div>
+            <button onclick="fetchDataFromSheets()" class="bg-white/15 hover:bg-white/25 text-white px-3 py-1.5 rounded-xl text-xs font-semibold transition flex items-center gap-1 border border-white/20">
+                🔄 รีเฟรช
+            </button>
+        </div>
+    </header>
+
+    <main class="no-print max-w-md sm:max-w-2xl mx-auto px-3 sm:px-4 mt-4 space-y-4">
+
+        <!-- Stats Cards -->
+        <div class="grid grid-cols-3 gap-2.5">
+            <div onclick="filterByStatus('all')" class="bg-white p-3 rounded-2xl shadow-sm border border-slate-200 cursor-pointer text-center active:scale-95 transition">
+                <p class="text-[11px] font-medium text-slate-500">ทั้งหมด</p>
+                <h3 id="stat-total" class="text-xl font-bold text-slate-800 mt-0.5">-</h3>
+            </div>
+            <div onclick="filterByStatus('ปกติ')" class="bg-white p-3 rounded-2xl shadow-sm border border-slate-200 cursor-pointer text-center active:scale-95 transition">
+                <p class="text-[11px] font-medium text-emerald-600">ปกติ</p>
+                <h3 id="stat-normal" class="text-xl font-bold text-emerald-700 mt-0.5">-</h3>
+            </div>
+            <div onclick="filterByStatus('ชำรุด')" class="bg-white p-3 rounded-2xl shadow-sm border border-slate-200 cursor-pointer text-center active:scale-95 transition">
+                <p class="text-[11px] font-medium text-sky-600">ชำรุด</p>
+                <h3 id="stat-broken" class="text-xl font-bold text-sky-700 mt-0.5">-</h3>
+            </div>
+        </div>
+
+        <!-- Search & Filter -->
+        <div class="bg-white rounded-2xl shadow-sm border border-slate-200 p-3 space-y-2.5">
+            <input type="text" id="searchInput" onkeyup="applyFilters()" placeholder="🔍 ค้นหา No., รหัส FH, ถนน, ซอย..." class="w-full bg-slate-50 border border-slate-200 rounded-xl px-3.5 py-2 text-xs sm:text-sm focus:outline-none focus:ring-2 focus:ring-red-500">
+            <div class="flex items-center justify-between text-xs text-slate-600 pt-1 border-t border-slate-100 px-1">
+                <div class="flex items-center gap-3">
+                    <span class="flex items-center gap-1 cursor-pointer" onclick="filterByStatus('ปกติ')"><span class="w-2.5 h-2.5 rounded-full bg-emerald-500"></span> ปกติ</span>
+                    <span class="flex items-center gap-1 cursor-pointer" onclick="filterByStatus('ชำรุด')"><span class="w-2.5 h-2.5 rounded-full bg-sky-500"></span> ชำรุด</span>
+                </div>
+                <span class="cursor-pointer font-semibold text-red-600" onclick="filterByStatus('all')">แสดงทั้งหมด</span>
+            </div>
+        </div>
+
+        <!-- Loading Indicator -->
+        <div id="loadingBox" class="text-center py-10 space-y-2">
+            <div class="w-8 h-8 border-4 border-red-600 border-t-transparent rounded-full animate-spin mx-auto"></div>
+            <p class="text-xs text-slate-500 font-medium">กำลังดึงข้อมูลล่าสุด...</p>
+        </div>
+
+        <!-- List Section -->
+        <div id="listSection" class="space-y-3 hidden">
+            <div class="flex justify-between items-center px-1">
+                <h3 id="list-count" class="text-xs sm:text-sm font-bold text-slate-700">รายการหัวจ่ายน้ำ</h3>
+                <span id="lastSyncTime" class="text-[11px] text-slate-400"></span>
+            </div>
+            <div id="hydrantsList" class="space-y-3"></div>
+        </div>
+
+    </main>
+
+    <!-- Inspect Modal -->
+    <div id="inspectModal" class="no-print fixed inset-0 bg-slate-900/70 backdrop-blur-xs z-50 hidden flex items-end sm:items-center justify-center sm:p-4">
+        <div class="bg-white rounded-t-3xl sm:rounded-3xl shadow-2xl w-full max-w-lg overflow-hidden max-h-[92vh] flex flex-col">
+            <div class="bg-gradient-to-r from-red-700 to-rose-700 px-5 py-3.5 text-white flex justify-between items-center shrink-0">
+                <div>
+                    <h3 class="font-bold text-sm sm:text-base" id="modalTitle">บันทึกผลการตรวจเช็ค</h3>
+                    <p class="text-[11px] text-red-100" id="modalSubtitle"></p>
+                </div>
+                <button onclick="closeModal()" class="text-white/80 hover:text-white p-1 text-lg">✕</button>
+            </div>
+            
+            <form id="inspectForm" onsubmit="saveInspection(event)" class="p-4 sm:p-6 space-y-3.5 overflow-y-auto flex-1">
+                <div class="bg-slate-50 p-3 rounded-xl border border-slate-200 text-xs text-slate-600 space-y-2">
+                    <div class="flex items-center justify-between gap-2">
+                        <span class="font-semibold text-slate-700">📍 สถานที่ติดตั้งปัจจุบัน</span>
+                        <label class="inline-flex items-center gap-1.5 text-[11px] font-semibold text-red-700 bg-red-50 px-2.5 py-1 rounded-lg border border-red-200 cursor-pointer select-none">
+                            <input type="checkbox" id="toggleEditLocation" onchange="toggleLocationEdit()" class="accent-red-600">
+                            แก้ไขสถานที่ติดตั้ง
+                        </label>
+                    </div>
+                    <p id="modalLocationText" class="font-medium text-slate-800"></p>
+                    <div id="editLocationFields" class="hidden pt-2 border-t border-slate-200 space-y-2">
+                        <div>
+                            <label class="block text-[11px] font-medium text-slate-600 mb-0.5">จุดสังเกต / รายละเอียดสถานที่ติดตั้ง</label>
+                            <input type="text" id="editLocationDetail" class="w-full bg-white border border-slate-300 rounded-lg px-2.5 py-1.5 text-xs text-slate-800 focus:outline-none focus:ring-2 focus:ring-red-500" placeholder="เช่น หน้าอาคาร..., ปากซอย...">
+                        </div>
+                        <div class="grid grid-cols-2 gap-2">
+                            <div>
+                                <label class="block text-[11px] font-medium text-slate-600 mb-0.5">ถนน</label>
+                                <input type="text" id="editRoad" class="w-full bg-white border border-slate-300 rounded-lg px-2.5 py-1.5 text-xs text-slate-800 focus:outline-none focus:ring-2 focus:ring-red-500" placeholder="เช่น พระราม 3">
+                            </div>
+                            <div>
+                                <label class="block text-[11px] font-medium text-slate-600 mb-0.5">ซอย</label>
+                                <input type="text" id="editSoi" class="w-full bg-white border border-slate-300 rounded-lg px-2.5 py-1.5 text-xs text-slate-800 focus:outline-none focus:ring-2 focus:ring-red-500" placeholder="เช่น พระราม 3 68 หรือ -">
+                            </div>
+                        </div>
+                        <div class="grid grid-cols-3 gap-2">
+                            <div>
+                                <label class="block text-[11px] font-medium text-slate-600 mb-0.5">ชุมชน/สถานที่ใกล้เคียง</label>
+                                <input type="text" id="editCommunity" class="w-full bg-white border border-slate-300 rounded-lg px-2.5 py-1.5 text-xs text-slate-800 focus:outline-none focus:ring-2 focus:ring-red-500" placeholder="-">
+                            </div>
+                            <div>
+                                <label class="block text-[11px] font-medium text-slate-600 mb-0.5">แขวง</label>
+                                <input type="text" id="editSubdistrict" class="w-full bg-white border border-slate-300 rounded-lg px-2.5 py-1.5 text-xs text-slate-800 focus:outline-none focus:ring-2 focus:ring-red-500" placeholder="เช่น ทุ่งมหาเมฆ">
+                            </div>
+                            <div>
+                                <label class="block text-[11px] font-medium text-slate-600 mb-0.5">เขต</label>
+                                <input type="text" id="editDistrict" class="w-full bg-white border border-slate-300 rounded-lg px-2.5 py-1.5 text-xs text-slate-800 focus:outline-none focus:ring-2 focus:ring-red-500" placeholder="เช่น สาทร">
+                            </div>
+                        </div>
+                    </div>
+                    <p id="modalCoordsText" class="text-[11px] text-slate-400"></p>
+                </div>
+
+                <div>
+                    <label class="block text-xs font-semibold text-slate-700 mb-1">สถานะหลักหัวจ่ายน้ำ *</label>
+                    <div class="grid grid-cols-2 gap-2.5">
+                        <button type="button" id="btnStatusNormal" onclick="selectStatus('ปกติ')" class="py-2.5 px-3 rounded-xl border-2 font-medium text-xs sm:text-sm flex items-center justify-center gap-1.5 transition">
+                            <span class="w-2 h-2 rounded-full bg-emerald-500"></span> ปกติ (สภาพสมบูรณ์)
+                        </button>
+                        <button type="button" id="btnStatusBroken" onclick="selectStatus('ชำรุด')" class="py-2.5 px-3 rounded-xl border-2 font-medium text-xs sm:text-sm flex items-center justify-center gap-1.5 transition">
+                            <span class="w-2 h-2 rounded-full bg-sky-500"></span> ชำรุด (ปรับปรุงแก้ไข)
+                        </button>
+                    </div>
+                    <input type="hidden" id="selectedStatus" value="ปกติ">
+                </div>
+
+                <!-- รายการตรวจสอบย่อยตามแบบฟอร์มทางการ -->
+                <div class="bg-slate-50 p-3 rounded-xl border border-slate-200 space-y-2">
+                    <div class="flex justify-between items-center">
+                        <label class="text-xs font-bold text-slate-700">รายละเอียดหัวข้อการสำรวจ (สำหรับออกรายงาน)</label>
+                        <span class="text-[10px] text-slate-500">เอาเครื่องหมายออกหากต้องปรับปรุง</span>
+                    </div>
+                    <div class="grid grid-cols-2 gap-1.5 text-[11px] text-slate-700">
+                        <label class="flex items-center gap-1.5 bg-white p-1.5 rounded-lg border border-slate-200 cursor-pointer">
+                            <input type="checkbox" id="chk_1_1" class="accent-red-600" checked> 1.1 มีสีแดงชัดเจน
+                        </label>
+                        <label class="flex items-center gap-1.5 bg-white p-1.5 rounded-lg border border-slate-200 cursor-pointer">
+                            <input type="checkbox" id="chk_1_2" class="accent-red-600" checked> 1.2 มีฝาครอบครบถ้วน
+                        </label>
+                        <label class="flex items-center gap-1.5 bg-white p-1.5 rounded-lg border border-slate-200 cursor-pointer">
+                            <input type="checkbox" id="chk_1_3" class="accent-red-600" checked> 1.3 มีเกลียวข้อต่อ
+                        </label>
+                        <label class="flex items-center gap-1.5 bg-white p-1.5 rounded-lg border border-slate-200 cursor-pointer">
+                            <input type="checkbox" id="chk_2_1" class="accent-red-600" checked> 2.1 วาล์วเปิด-ปิดน้ำ
+                        </label>
+                        <label class="flex items-center gap-1.5 bg-white p-1.5 rounded-lg border border-slate-200 cursor-pointer">
+                            <input type="checkbox" id="chk_2_2" class="accent-red-600" checked> 2.2 ฝาครอบปิดวาล์ว
+                        </label>
+                        <label class="flex items-center gap-1.5 bg-white p-1.5 rounded-lg border border-slate-200 cursor-pointer">
+                            <input type="checkbox" id="chk_3_1" class="accent-red-600" checked> 3.1 สภาพภายในบ่อ
+                        </label>
+                        <label class="flex items-center gap-1.5 bg-white p-1.5 rounded-lg border border-slate-200 cursor-pointer">
+                            <input type="checkbox" id="chk_3_2" class="accent-red-600" checked> 3.2 ฝาปิดบ่อ
+                        </label>
+                        <label class="flex items-center gap-1.5 bg-white p-1.5 rounded-lg border border-slate-200 cursor-pointer">
+                            <input type="checkbox" id="chk_4" class="accent-red-600" checked> 4. การทดสอบใช้น้ำประปา
+                        </label>
+                    </div>
+                </div>
+
+                <div>
+                    <label class="block text-xs font-semibold text-slate-700 mb-1">ผลการตรวจสอบสภาพ / ข้อเสนอแนะ *</label>
+                    <select id="detailPreset" onchange="onPresetChange()" class="w-full bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-xs sm:text-sm mb-1.5">
+                        <option value="ใช้การได้ปกติ">ใช้การได้ปกติ (น้ำไหลแรง วาล์วเปิด-ปิดสะดวก)</option>
+                        <option value="ฝาเปิดอยู่บนพื้นผิวถนนถูกรถวิ่งกดทับจนวาล์วเปิดเอียง">ฝาเปิดอยู่บนพื้นผิวถนนถูกรถวิ่งกดทับจนวาล์วเปิดเอียง</option>
+                        <option value="บ่อวาล์วลึก อุปกรณ์เปิดวาล์วลงไปไม่ถึงวาล์วเปิด">บ่อวาล์วลึก อุปกรณ์เปิดวาล์วลงไปไม่ถึงวาล์วเปิด</option>
+                        <option value="วาล์วลอย ไม่มีบ่อวาล์ว">วาล์วลอย ไม่มีบ่อวาล์ว</option>
+                        <option value="ไม่มีบ่อวาล์ว การประปาฯ ดำเนินการติดตั้งแล้ว">ไม่มีบ่อวาล์ว การประปาฯ ดำเนินการติดตั้งแล้ว</option>
+                        <option value="ชำรุด อยู่ระหว่างดำเนินการซ่อมแซม">ชำรุด อยู่ระหว่างดำเนินการซ่อมแซม</option>
+                        <option value="อื่นๆ">ระบุรายละเอียดเพิ่มเติม...</option>
+                    </select>
+                    <textarea id="editDetail" rows="2" class="w-full bg-slate-50 border border-slate-200 rounded-xl p-2.5 text-xs sm:text-sm" placeholder="รายละเอียด / ข้อเสนอแนะเพิ่มเติม..."></textarea>
+                </div>
+
+                <!-- Photo Capture -->
+                <div>
+                    <label class="block text-xs font-semibold text-slate-700 mb-1">ภาพประกอบการตรวจสอบจุดติดตั้งหัวจ่ายน้ำดับเพลิง</label>
+                    <label class="w-full bg-slate-100 hover:bg-slate-200 text-slate-700 px-3 py-2.5 rounded-xl border border-slate-200 text-xs font-semibold cursor-pointer flex items-center justify-center gap-1.5">
+                        📷 เปิดกล้อง / เลือกรูปภาพ
+                        <input type="file" id="photoInput" accept="image/*" capture="environment" onchange="processPhoto(event)" class="hidden">
+                    </label>
+                    <div id="photoPreviewContainer" class="mt-2 hidden relative w-fit">
+                        <img id="photoPreview" class="h-24 rounded-xl border border-slate-200 object-cover">
+                        <button type="button" onclick="removePhoto()" class="absolute -top-2 -right-2 bg-red-600 text-white rounded-full w-5 h-5 text-xs flex items-center justify-center shadow">✕</button>
+                    </div>
+                </div>
+
+                <!-- วันที่และผู้ตรวจสอบสูงสุด 3 คน -->
+                <div class="space-y-2.5 bg-amber-50/60 p-3 rounded-xl border border-amber-200/80">
+                    <div>
+                        <label class="block text-xs font-semibold text-slate-700 mb-1">วันที่ตรวจเช็ค</label>
+                        <input type="text" id="editDate" readonly class="w-full bg-white border border-slate-200 rounded-xl px-3 py-2 text-xs sm:text-sm text-slate-700 font-medium">
+                    </div>
+
+                    <div>
+                        <label class="block text-xs font-bold text-slate-800 mb-1">ผู้ตรวจสอบคนที่ 1 (ผู้รายงานหลัก) *</label>
+                        <select id="editInspector1" required class="w-full bg-white border border-slate-200 rounded-xl px-3 py-2 text-xs sm:text-sm"></select>
+                    </div>
+
+                    <div>
+                        <label class="block text-xs font-semibold text-slate-700 mb-1">ผู้ตรวจสอบคนที่ 2 (ถ้ามี)</label>
+                        <select id="editInspector2" class="w-full bg-white border border-slate-200 rounded-xl px-3 py-2 text-xs sm:text-sm"></select>
+                    </div>
+
+                    <div>
+                        <label class="block text-xs font-semibold text-slate-700 mb-1">ผู้ตรวจสอบคนที่ 3 (ถ้ามี)</label>
+                        <select id="editInspector3" class="w-full bg-white border border-slate-200 rounded-xl px-3 py-2 text-xs sm:text-sm"></select>
+                    </div>
+                </div>
+
+                <div class="pt-3 border-t border-slate-100 flex justify-end gap-2">
+                    <button type="button" onclick="closeModal()" class="px-4 py-2 rounded-xl border border-slate-200 text-slate-600 text-xs sm:text-sm font-semibold">ยกเลิก</button>
+                    <button type="submit" id="btnSubmit" class="px-5 py-2 rounded-xl bg-red-600 hover:bg-red-700 text-white text-xs sm:text-sm font-semibold shadow flex items-center gap-1.5">
+                        💾 บันทึกและสร้างรายงาน
+                    </button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- ========================================================================= -->
+    <!-- REPORT MODAL: แบบรายงานผลการตรวจสอบการใช้งานหัวจ่ายน้ำดับเพลิง (จัดเรียง A4 ใหม่) -->
+    <!-- ========================================================================= -->
+    <div id="reportModal" class="fixed inset-0 bg-slate-900/80 backdrop-blur-xs z-50 hidden flex items-center justify-center p-0 sm:p-4">
+        <div id="reportModalBox" class="bg-white sm:rounded-2xl shadow-2xl w-full max-w-4xl h-full sm:h-auto sm:max-h-[94vh] flex flex-col overflow-hidden">
+            
+            <!-- แถบเครื่องมือด้านบน (ซ่อนตอนพิมพ์) -->
+            <div class="no-print bg-slate-800 text-white px-4 py-3 flex items-center justify-between gap-2 shrink-0">
+                <div class="flex items-center gap-2 min-w-0">
+                    <span class="bg-emerald-500 text-white text-xs font-bold px-2.5 py-1 rounded-lg shrink-0">📄 แบบรายงาน A4</span>
+                    <span class="text-xs text-slate-300 truncate">เลื่อนซ้าย-ขวาเพื่อดูเต็มแผ่นบนมือถือ</span>
+                </div>
+                <div class="flex items-center gap-2 shrink-0">
+                    <button onclick="window.print()" class="bg-red-600 hover:bg-red-500 text-white px-3.5 py-1.5 rounded-xl text-xs font-bold shadow flex items-center gap-1.5 transition">
+                        🖨️ พิมพ์ / PDF
+                    </button>
+                    <button onclick="closeReportModal()" class="bg-slate-700 hover:bg-slate-600 text-white px-3 py-1.5 rounded-xl text-xs font-semibold transition">
+                        ✕ ปิด
+                    </button>
+                </div>
+            </div>
+
+            <!-- พื้นที่เอกสารแบบฟอร์มทางการ A4 (รองรับการเลื่อนแนวนอนบนมือถือไม่ให้ตัวอักษรบีบ) -->
+            <div id="reportScrollArea" class="p-3 sm:p-6 overflow-auto bg-slate-200/80 flex-1">
+                <div class="a4-paper bg-white mx-auto px-10 py-8 shadow-md border border-slate-300">
+                    
+                    <!-- ส่วนหัวรายงาน -->
+                    <div class="text-center font-bold text-[16px] leading-snug space-y-1 mb-4">
+                        <p>แบบรายงานผลการตรวจสอบการใช้งานหัวจ่ายน้ำดับเพลิง</p>
+                        <p>ตามโครงการตรวจสอบการใช้งานของหัวจ่ายน้ำดับเพลิงในพื้นที่กรุงเทพมหานคร</p>
+                        <p>ประจำปีงบประมาณ 2570</p>
+                        <p>สถานีดับเพลิงและกู้ภัยทุ่งมหาเมฆ &nbsp;&nbsp;&nbsp;&nbsp; กองปฏิบัติการดับเพลิงและกู้ภัย 2</p>
+                    </div>
+
+                    <!-- ส่วนกรอกข้อมูลทั่วไป (จัดบรรทัดเป็นระเบียบไม่ทับซ้อน) -->
+                    <div class="mb-3.5 text-[14px]">
+                        <!-- บรรทัดที่ 1 -->
+                        <div class="form-line justify-between">
+                            <div class="form-field">
+                                <span>ตรวจสอบวันที่</span>
+                                <span id="repDate" class="dotted-value min-w-[140px]">-</span>
+                            </div>
+                            <div class="form-field">
+                                <span>ลำดับที่ (ในบัญชีของ ส.ดพ.)</span>
+                                <span id="repNo" class="dotted-value min-w-[55px]">-</span>
+                            </div>
+                            <div class="form-field">
+                                <span>รหัสหัวจ่ายน้ำ</span>
+                                <span id="repCode" class="dotted-value min-w-[105px]">-</span>
+                            </div>
+                        </div>
+
+                        <!-- บรรทัดที่ 2 -->
+                        <div class="form-line">
+                            <div class="form-field-grow">
+                                <span class="shrink-0">สถานที่ติดตั้ง</span>
+                                <span id="repLocation" class="dotted-value-left">-</span>
+                            </div>
+                            <div class="form-field">
+                                <span>แขวง</span>
+                                <span id="repSubdistrict" class="dotted-value min-w-[95px]">-</span>
+                            </div>
+                            <div class="form-field">
+                                <span>สำนักงานเขต</span>
+                                <span id="repDistrict" class="dotted-value min-w-[95px]">-</span>
+                            </div>
+                        </div>
+
+                        <!-- บรรทัดที่ 3 -->
+                        <div class="form-line justify-between">
+                            <div class="form-field">
+                                <span>พิกัดประปาหัวแดง</span>
+                                <span id="repCoords" class="dotted-value min-w-[155px]">-</span>
+                            </div>
+                            <div class="form-field gap-2">
+                                <span>ชนิด</span>
+                                <span><span class="chk-box">✓</span>บนดิน</span>
+                                <span><span class="chk-box">&nbsp;</span>ใต้ดิน</span>
+                            </div>
+                            <div class="form-field gap-2">
+                                <span>ขนาดเส้นผ่าศูนย์กลาง</span>
+                                <span><span class="chk-box">&nbsp;</span>100 มม.</span>
+                                <span><span class="chk-box">✓</span>150 มม.</span>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- ตารางรายการตรวจสอบตามแบบฟอร์ม -->
+                    <table class="official-table mb-3.5">
+                        <colgroup>
+                            <col style="width: 7%;">
+                            <col style="width: 47%;">
+                            <col style="width: 11%;">
+                            <col style="width: 11%;">
+                            <col style="width: 24%;">
+                        </colgroup>
+                        <thead>
+                            <tr class="text-center">
+                                <th rowspan="2">ที่</th>
+                                <th rowspan="2">รายการ</th>
+                                <th colspan="2">ผลการตรวจสอบ</th>
+                                <th rowspan="2">หมายเหตุ</th>
+                            </tr>
+                            <tr class="text-center">
+                                <th>สภาพสมบูรณ์</th>
+                                <th>ปรับปรุงแก้ไข</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            <!-- หมวด 1 -->
+                            <tr>
+                                <td rowspan="4" class="text-center font-bold align-top pt-2">1</td>
+                                <td class="font-bold">ลักษณะหัวจ่ายน้ำดับเพลิง</td>
+                                <td></td>
+                                <td></td>
+                                <td></td>
+                            </tr>
+                            <tr>
+                                <td style="padding-left: 22px;">๑.๑ มีสีแดงชัดเจน</td>
+                                <td class="text-center font-bold text-[15px]" id="rep_1_1_ok">✓</td>
+                                <td class="text-center font-bold text-[15px]" id="rep_1_1_fix"></td>
+                                <td id="rep_1_1_note" class="text-[13px]"></td>
+                            </tr>
+                            <tr>
+                                <td style="padding-left: 22px;">๑.๒ มีฝาครอบครบถ้วน</td>
+                                <td class="text-center font-bold text-[15px]" id="rep_1_2_ok">✓</td>
+                                <td class="text-center font-bold text-[15px]" id="rep_1_2_fix"></td>
+                                <td id="rep_1_2_note" class="text-[13px]"></td>
+                            </tr>
+                            <tr>
+                                <td style="padding-left: 22px;">๑.๓ มีเกลียวข้อต่อ</td>
+                                <td class="text-center font-bold text-[15px]" id="rep_1_3_ok">✓</td>
+                                <td class="text-center font-bold text-[15px]" id="rep_1_3_fix"></td>
+                                <td id="rep_1_3_note" class="text-[13px]"></td>
+                            </tr>
+
+                            <!-- หมวด 2 -->
+                            <tr>
+                                <td rowspan="3" class="text-center font-bold align-top pt-2">2</td>
+                                <td class="font-bold">อุปกรณ์ควบคุมการเปิด-ปิดน้ำ</td>
+                                <td></td>
+                                <td></td>
+                                <td></td>
+                            </tr>
+                            <tr>
+                                <td style="padding-left: 22px;">๒.๑ วาล์วเปิด-ปิดน้ำ</td>
+                                <td class="text-center font-bold text-[15px]" id="rep_2_1_ok">✓</td>
+                                <td class="text-center font-bold text-[15px]" id="rep_2_1_fix"></td>
+                                <td id="rep_2_1_note" class="text-[13px]"></td>
+                            </tr>
+                            <tr>
+                                <td style="padding-left: 22px;">๒.๒ ฝาครอบปิดวาล์ว</td>
+                                <td class="text-center font-bold text-[15px]" id="rep_2_2_ok">✓</td>
+                                <td class="text-center font-bold text-[15px]" id="rep_2_2_fix"></td>
+                                <td id="rep_2_2_note" class="text-[13px]"></td>
+                            </tr>
+
+                            <!-- หมวด 3 -->
+                            <tr>
+                                <td rowspan="3" class="text-center font-bold align-top pt-2">3</td>
+                                <td class="font-bold">บ่อพักหัวจ่ายน้ำดับเพลิงใต้ดิน</td>
+                                <td></td>
+                                <td></td>
+                                <td></td>
+                            </tr>
+                            <tr>
+                                <td style="padding-left: 22px;">๓.๑ สภาพภายในบ่อ</td>
+                                <td class="text-center font-bold text-[15px]" id="rep_3_1_ok">✓</td>
+                                <td class="text-center font-bold text-[15px]" id="rep_3_1_fix"></td>
+                                <td id="rep_3_1_note" class="text-[13px]"></td>
+                            </tr>
+                            <tr>
+                                <td style="padding-left: 22px;">๓.๒ ฝาปิดบ่อ</td>
+                                <td class="text-center font-bold text-[15px]" id="rep_3_2_ok">✓</td>
+                                <td class="text-center font-bold text-[15px]" id="rep_3_2_fix"></td>
+                                <td id="rep_3_2_note" class="text-[13px]"></td>
+                            </tr>
+
+                            <!-- หมวด 4 -->
+                            <tr>
+                                <td class="text-center font-bold">4</td>
+                                <td class="font-bold">การทดสอบใช้น้ำประปา</td>
+                                <td class="text-center font-bold text-[15px]" id="rep_4_ok">✓</td>
+                                <td class="text-center font-bold text-[15px]" id="rep_4_fix"></td>
+                                <td id="rep_4_note" class="text-[13px]"></td>
+                            </tr>
+                        </tbody>
+                    </table>
+
+                    <!-- ข้อเสนอแนะ -->
+                    <div class="form-line mb-4 text-[14px]">
+                        <span class="font-bold shrink-0">ข้อเสนอแนะ :</span>
+                        <span id="repSuggestion" class="dotted-value-left">-</span>
+                    </div>
+
+                    <!-- ส่วนท้าย: ซ้าย = ภาพประกอบ, ขวา = รายชื่อเจ้าหน้าที่ 3 คน + ลงชื่อผู้รายงาน -->
+                    <div class="grid grid-cols-12 gap-5 items-start pt-2">
+                        
+                        <!-- กรอบภาพประกอบการตรวจสอบ (ซ้าย 6 ส่วน) -->
+                        <div class="col-span-6 border border-black p-3 flex flex-col items-center justify-between min-h-[225px]">
+                            <p class="text-[13px] font-bold text-center leading-tight mb-2">
+                                ภาพประกอบการตรวจสอบจุดติดตั้งหัวจ่ายน้ำดับเพลิง
+                            </p>
+                            <div id="repPhotoBox" class="w-full flex-1 flex items-center justify-center overflow-hidden">
+                                <span class="text-xs text-slate-400 italic">(ไม่มีภาพถ่ายแนบในการตรวจครั้งนี้)</span>
+                            </div>
+                        </div>
+
+                        <!-- รายชื่อเจ้าหน้าที่ผู้ปฏิบัติการตรวจสอบและลงชื่อ (ขวา 6 ส่วน) -->
+                        <div class="col-span-6 text-[14px] flex flex-col justify-between min-h-[225px]">
+                            <div class="space-y-2">
+                                <p class="font-bold">รายชื่อเจ้าหน้าที่ผู้ปฏิบัติการตรวจสอบ</p>
+                                <div class="space-y-2 pl-2">
+                                    <div class="flex items-baseline gap-1.5">
+                                        <span class="shrink-0">1.</span>
+                                        <span id="repInsp1" class="dotted-value-left font-medium">-</span>
+                                    </div>
+                                    <div class="flex items-baseline gap-1.5">
+                                        <span class="shrink-0">2.</span>
+                                        <span id="repInsp2" class="dotted-value-left font-medium">-</span>
+                                    </div>
+                                    <div class="flex items-baseline gap-1.5">
+                                        <span class="shrink-0">3.</span>
+                                        <span id="repInsp3" class="dotted-value-left font-medium">-</span>
+                                    </div>
+                                </div>
+                            </div>
+
+                            <!-- ส่วนลงชื่อผู้รายงาน -->
+                            <div class="pt-6 text-center space-y-1.5">
+                                <p>ลงชื่อ ...................................................... ผู้รายงาน</p>
+                                <p>( <span id="repSignerName" class="sig-dotted font-semibold">-</span> )</p>
+                                <p>ตำแหน่ง พนักงานป้องกันและบรรเทาสาธารณภัย</p>
+                            </div>
+                        </div>
+
+                    </div>
+
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // ใส่ URL ของ Google Apps Script (/exec) ที่นี่
+        const APPS_SCRIPT_URL = "วาง_URL_WEB_APP_ของคุณที่นี่";
+
+        const inspectorsList = [
+            "นายอานนท์ เดิมรัตนกุล", "นายสุเทพ ทับทิมศรี", "นายนาวิน สุทำ",
+            "นายเจษฎาภรณ์ อุ้มบุญ", "นายนริศ มูลอ้น", "นายปิยะพงษ์ จันทรเสนา",
+            "นายจิรภัทร กันทะสอน", "นายณรงค์ ยิ่งยงค์", "นายธนวัฒน์ ขนอนคราม",
+            "นายณัฐพล สมบุญจันทร์"
+        ];
+
+        // ข้อมูลสำรองกรณีที่ยังไม่ใส่ URL Apps Script
+        const fallbackData = [
+            { no: 136, mis: 286, code: "FH24020711", road: "พระราม 3", soi: "-", community: "-", status: "ปกติ", subdistrict: "ช่องนนทรี", district: "ยานนาวา", detail: "ใช้การได้ปกติ", lat: 13.69597, lng: 100.54694, date: "7-Dec-69", inspector: "นายอานนท์ เดิมรัตนกุล", photo: "" },
+            { no: 137, mis: 287, code: "FH24020696", road: "พระราม 3", soi: "พระราม 3 68", community: "วัดช่องลม", status: "ปกติ", subdistrict: "ช่องนนทรี", district: "ยานนาวา", detail: "ใช้การได้ปกติ", lat: 13.70516, lng: 100.54870, date: "7-Dec-69", inspector: "นายอานนท์ เดิมรัตนกุล", photo: "" },
+            { no: 138, mis: 288, code: "FH24020619", road: "พระราม 3", soi: "พระราม 3 77", community: "เย็นอากาศ 2", status: "ปกติ", subdistrict: "ช่องนนทรี", district: "ยานนาวา", detail: "ใช้การได้ปกติ", lat: 13.71067, lng: 100.55073, date: "7-Dec-69", inspector: "นายอานนท์ เดิมรัตนกุล", photo: "" },
+            { no: 139, mis: 289, code: "FH24020618", road: "พระราม 3", soi: "พระราม 3 75 แยก 7", community: "200 ห้อง", status: "ปกติ", subdistrict: "ช่องนนทรี", district: "ยานนาวา", detail: "ใช้การได้ปกติ", lat: 13.71032, lng: 100.54876, date: "7-Dec-69", inspector: "นายอานนท์ เดิมรัตนกุล", photo: "" },
+            { no: 140, mis: 290, code: "FH24016488", road: "นราธิวาสราชนครินทร์", soi: "-", community: "-", status: "ปกติ", subdistrict: "ทุ่งมหาเมฆ", district: "สาทร", detail: "ใช้การได้ปกติ", lat: 13.71716, lng: 100.53311, date: "7-Dec-69", inspector: "นายอานนท์ เดิมรัตนกุล", photo: "" },
+            { no: 141, mis: 291, code: "FH24016405", road: "นางลิ้นจี่", soi: "-", community: "-", status: "ปกติ", subdistrict: "ทุ่งมหาเมฆ", district: "สาทร", detail: "ใช้การได้ปกติ", lat: 13.71328, lng: 100.53802, date: "7-Dec-69", inspector: "นายอานนท์ เดิมรัตนกุล", photo: "" },
+            { no: 142, mis: 292, code: "FH24016390", road: "นางลิ้นจี่", soi: "-", community: "-", status: "ปกติ", subdistrict: "ทุ่งมหาเมฆ", district: "สาทร", detail: "ใช้การได้ปกติ", lat: 13.71000, lng: 100.54200, date: "7-Dec-69", inspector: "นายอานนท์ เดิมรัตนกุล", photo: "" },
+            { no: 143, mis: 293, code: "FH24016389", road: "นางลิ้นจี่", soi: "-", community: "-", status: "ปกติ", subdistrict: "ช่องนนทรี", district: "ยานนาวา", detail: "ใช้การได้ปกติ", lat: 13.71034, lng: 100.54198, date: "7-Dec-69", inspector: "นายอานนท์ เดิมรัตนกุล", photo: "" },
+            { no: 144, mis: 294, code: "FH24016372", road: "นางลิ้นจี่", soi: "-", community: "-", status: "ปกติ", subdistrict: "ทุ่งมหาเมฆ", district: "สาทร", detail: "ใช้การได้ปกติ", lat: 13.71423, lng: 100.53972, date: "7-Dec-69", inspector: "นายอานนท์ เดิมรัตนกุล", photo: "" },
+            { no: 145, mis: 295, code: "FH24016313", road: "สวนพลู", soi: "สวนพลู 1 ย่อยซอยไก่ย่างวิเชียรบุรี", community: "สวนพลู", status: "ปกติ", subdistrict: "ทุ่งมหาเมฆ", district: "สาทร", detail: "ใช้การได้ปกติ", lat: 13.72056, lng: 100.53635, date: "7-Dec-69", inspector: "นายอานนท์ เดิมรัตนกุล", photo: "" },
+            { no: 146, mis: 296, code: "FH24016208", road: "พระราม 4", soi: "งามดูพลี", community: "ชุมชนบ้านมั่นคงสวนพลู", status: "ปกติ", subdistrict: "ทุ่งมหาเมฆ", district: "สาทร", detail: "ใช้การได้ปกติ", lat: 13.72005, lng: 100.54222, date: "7-Dec-69", inspector: "นายอานนท์ เดิมรัตนกุล", photo: "" },
+            { no: 147, mis: 297, code: "FH24016192", road: "พระราม 4", soi: "สะพานคู่", community: "-", status: "ปกติ", subdistrict: "ทุ่งมหาเมฆ", district: "สาทร", detail: "ใช้การได้ปกติ", lat: 13.72260, lng: 100.54880, date: "7-Dec-69", inspector: "นายอานนท์ เดิมรัตนกุล", photo: "" },
+            { no: 148, mis: 298, code: "FH24020633", road: "พระราม 3", soi: "พระราม 3 77 แยก 2 (โพธิ์เจริญ)", community: "เย็นอากาศ 2", status: "ปกติ", subdistrict: "ช่องนนทรี", district: "ยานนาวา", detail: "ใช้การได้ปกติ", lat: 13.71198, lng: 100.55152, date: "7-Dec-69", inspector: "นายอานนท์ เดิมรัตนกุล", photo: "" },
+            { no: 149, mis: 299, code: "FH24016224", road: "พระราม 4", soi: "ศรีบำเพ็ญ", community: "-", status: "ปกติ", subdistrict: "ทุ่งมหาเมฆ", district: "สาทร", detail: "ฝาเปิดอยู่บนพื้นผิวถนนถูกรถวิ่งกดทับจนวาล์วเปิดเอียง", lat: 13.72065, lng: 100.54750, date: "7-Dec-69", inspector: "นายอานนท์ เดิมรัตนกุล", photo: "" },
+            { no: 150, mis: 300, code: "FH24016455", road: "นางลิ้นจี่", soi: "นางลิ้นจี่ 3 (ต้นสน)", community: "-", status: "ปกติ", subdistrict: "ช่องนนทรี", district: "ยานนาวา", detail: "ใช้การได้ปกติ", lat: 13.71063, lng: 100.54419, date: "7-Dec-69", inspector: "นายอานนท์ เดิมรัตนกุล", photo: "" },
+            { no: 151, mis: 301, code: "FH24016456", road: "นางลิ้นจี่", soi: "นางลิ้นจี่ 6 (เก่งชวน)", community: "นางลิ้นจี่", status: "ปกติ", subdistrict: "ทุ่งมหาเมฆ", district: "สาทร", detail: "ใช้การได้ปกติ", lat: 13.70802, lng: 100.54188, date: "7-Dec-69", inspector: "นายอานนท์ เดิมรัตนกุล", photo: "" },
+            { no: 152, mis: 302, code: "FH24016496", road: "นราธิวาสราชนครินทร์", soi: "-", community: "-", status: "ปกติ", subdistrict: "ทุ่งมหาเมฆ", district: "สาทร", detail: "ไม่มีบ่อวาล์ว การประปาฯ ดำเนินการติดตั้งแล้วเมื่อ 8 ต.ค.67", lat: 13.71210, lng: 100.53544, date: "7-Dec-69", inspector: "นายอานนท์ เดิมรัตนกุล", photo: "" },
+            { no: 153, mis: 303, code: "FH24020695", road: "พระราม 3", soi: "พระราม 3 68", community: "-", status: "ปกติ", subdistrict: "ช่องนนทรี", district: "ยานนาวา", detail: "ใช้การได้ปกติ", lat: 13.70425, lng: 100.54779, date: "7-Dec-69", inspector: "นายอานนท์ เดิมรัตนกุล", photo: "" },
+            { no: 154, mis: 304, code: "FH24020697", road: "พระราม 3", soi: "พระราม 3 68", community: "-", status: "ปกติ", subdistrict: "ช่องนนทรี", district: "ยานนาวา", detail: "ใช้การได้ปกติ", lat: 13.70592, lng: 100.54945, date: "7-Dec-69", inspector: "นายอานนท์ เดิมรัตนกุล", photo: "" },
+            { no: 155, mis: 305, code: "FH24020708", road: "พระราม 3", soi: "พระราม 3 64 ย่อยซอยโรงสี", community: "-", status: "ปกติ", subdistrict: "ช่องนนทรี", district: "ยานนาวา", detail: "ใช้การได้ปกติ", lat: 13.70004, lng: 100.54784, date: "7-Dec-69", inspector: "นายอานนท์ เดิมรัตนกุล", photo: "" },
+            { no: 156, mis: 306, code: "FH24016434", road: "นางลิ้นจี่", soi: "-", community: "-", status: "ปกติ", subdistrict: "ทุ่งมหาเมฆ", district: "สาทร", detail: "ใช้การได้ปกติ", lat: 13.71518, lng: 100.54456, date: "7-Dec-69", inspector: "นายอานนท์ เดิมรัตนกุล", photo: "" },
+            { no: 157, mis: 307, code: "FH24020555", road: "จันทน์เก่า", soi: "-", community: "-", status: "ปกติ", subdistrict: "ช่องนนทรี", district: "ยานนาวา", detail: "ใช้การได้ปกติ", lat: 13.70487, lng: 100.54006, date: "7-Dec-69", inspector: "นายอานนท์ เดิมรัตนกุล", photo: "" },
+            { no: 158, mis: 308, code: "FH24016445", road: "นางลิ้นจี่", soi: "นางลิ้นจี่ 4 (ประพันธ์ศักดิ์)", community: "นางลิ้นจี่", status: "ปกติ", subdistrict: "ทุ่งมหาเมฆ", district: "สาทร", detail: "ใช้การได้ปกติ", lat: 13.71001, lng: 100.53979, date: "7-Dec-69", inspector: "นายอานนท์ เดิมรัตนกุล", photo: "" },
+            { no: 159, mis: 309, code: "FH24016274", road: "สาทรใต้", soi: "-", community: "-", status: "ปกติ", subdistrict: "ทุ่งมหาเมฆ", district: "สาทร", detail: "บ่อวาล์วลึก อุปกรณ์เปิดวาล์วลงไปไม่ถึงวาล์วเปิด", lat: 13.72500, lng: 100.54150, date: "7-Dec-69", inspector: "นายอานนท์ เดิมรัตนกุล", photo: "" },
+            { no: 160, mis: 310, code: "FH24016275", road: "สาทรใต้", soi: "-", community: "-", status: "ปกติ", subdistrict: "ทุ่งมหาเมฆ", district: "สาทร", detail: "บ่อวาล์วลึก อุปกรณ์เปิดวาล์วลงไปไม่ถึงวาล์วเปิด", lat: 13.72452, lng: 100.54000, date: "7-Dec-69", inspector: "นายอานนท์ เดิมรัตนกุล", photo: "" },
+            { no: 161, mis: 311, code: "FH24016454", road: "นางลิ้นจี่", soi: "-", community: "-", status: "ปกติ", subdistrict: "ทุ่งมหาเมฆ", district: "สาทร", detail: "ใช้การได้ปกติ", lat: 13.71396, lng: 100.54511, date: "7-Dec-69", inspector: "นายอานนท์ เดิมรัตนกุล", photo: "" },
+            { no: 162, mis: 312, code: "FH24016310", road: "สวนพลู", soi: "-", community: "-", status: "ปกติ", subdistrict: "ทุ่งมหาเมฆ", district: "สาทร", detail: "ใช้การได้ปกติ", lat: 13.71902, lng: 100.53857, date: "7-Dec-69", inspector: "นายอานนท์ เดิมรัตนกุล", photo: "" },
+            { no: 163, mis: 313, code: "FH24016466", road: "นางลิ้นจี่", soi: "อมร", community: "นางลิ้นจี่", status: "ปกติ", subdistrict: "ช่องนนทรี", district: "ยานนาวา", detail: "ใช้การได้ปกติ", lat: 13.70784, lng: 100.54484, date: "7-Dec-69", inspector: "นายอานนท์ เดิมรัตนกุล", photo: "" },
+            { no: 164, mis: 314, code: "FH24016465", road: "นางลิ้นจี่", soi: "นางลิ้นจี่ 6 (เก่งชวน)", community: "นางลิ้นจี่", status: "ปกติ", subdistrict: "ทุ่งมหาเมฆ", district: "สาทร", detail: "ใช้การได้ปกติ", lat: 13.70641, lng: 100.53923, date: "7-Dec-69", inspector: "นายอานนท์ เดิมรัตนกุล", photo: "" },
+            { no: 165, mis: 315, code: "FH24016362", road: "สวนพลู", soi: "สวนพลู 8", community: "สวนพลู", status: "ปกติ", subdistrict: "ทุ่งมหาเมฆ", district: "สาทร", detail: "ใช้การได้ปกติ", lat: 13.72079, lng: 100.54086, date: "7-Dec-69", inspector: "นายอานนท์ เดิมรัตนกุล", photo: "" },
+            { no: 166, mis: 316, code: "FH24016207", road: "พระราม 4", soi: "งามดูพลี", community: "ชุมชนหน้าสมาคมธรรมศาสตร์", status: "ปกติ", subdistrict: "ทุ่งมหาเมฆ", district: "สาทร", detail: "ใช้การได้ปกติ", lat: 13.71707, lng: 100.54466, date: "7-Dec-69", inspector: "นายอานนท์ เดิมรัตนกุล", photo: "" },
+            { no: 167, mis: 317, code: "FH24016205", road: "พระราม 4", soi: "งามดูพลี", community: "หน้าสมาคมธรรมศาสตร์", status: "ปกติ", subdistrict: "ทุ่งมหาเมฆ", district: "สาทร", detail: "ใช้การได้ปกติ", lat: 13.71784, lng: 100.54442, date: "7-Dec-69", inspector: "นายอานนท์ เดิมรัตนกุล", photo: "" },
+            { no: 168, mis: 318, code: "FH24020689", road: "พระราม 3", soi: "-", community: "-", status: "ปกติ", subdistrict: "ช่องนนทรี", district: "ยานนาวา", detail: "ใช้การได้ปกติ", lat: 13.70273, lng: 100.54596, date: "7-Dec-69", inspector: "นายอานนท์ เดิมรัตนกุล", photo: "" },
+            { no: 169, mis: 319, code: "FH24016218", road: "พระราม 4", soi: "งามดูพลี", community: "บ้านเอื้ออาทร สวนพลูพัฒนา", status: "ปกติ", subdistrict: "ทุ่งมหาเมฆ", district: "สาทร", detail: "ใช้การได้ปกติ", lat: 13.71884, lng: 100.54097, date: "7-Dec-69", inspector: "นายอานนท์ เดิมรัตนกุล", photo: "" },
+            { no: 170, mis: 320, code: "FH24020641", road: "พระราม 3", soi: "-", community: "-", status: "ปกติ", subdistrict: "ช่องนนทรี", district: "ยานนาวา", detail: "ใช้การได้ปกติ", lat: 13.71014, lng: 100.55120, date: "7-Dec-69", inspector: "นายอานนท์ เดิมรัตนกุล", photo: "" },
+            { no: 171, mis: 321, code: "FH24020635", road: "พระราม 3", soi: "พระราม 3 77 แยก 4-3", community: "-", status: "ปกติ", subdistrict: "ช่องนนทรี", district: "ยานนาวา", detail: "ใช้การได้ปกติ", lat: 13.71162, lng: 100.55065, date: "7-Dec-69", inspector: "นายอานนท์ เดิมรัตนกุล", photo: "" },
+            { no: 172, mis: 322, code: "FH24020562", road: "รัชดาภิเศก", soi: "-", community: "-", status: "ปกติ", subdistrict: "ช่องนนทรี", district: "ยานนาวา", detail: "ใช้การได้ปกติ", lat: 13.70407, lng: 100.54401, date: "7-Dec-69", inspector: "นายอานนท์ เดิมรัตนกุล", photo: "" },
+            { no: 173, mis: 323, code: "FH24016201", road: "พระราม 4", soi: "งามดูพลี ย่อยซอยปรีดี", community: "-", status: "ปกติ", subdistrict: "ทุ่งมหาเมฆ", district: "สาทร", detail: "วาล์วลอย ไม่มีบ่อวาล์ว", lat: 13.71911, lng: 100.54618, date: "7-Dec-69", inspector: "นายอานนท์ เดิมรัตนกุล", photo: "" },
+            { no: 174, mis: 324, code: "FH24020683", road: "พระราม 3", soi: "-", community: "วัดช่องลม", status: "ปกติ", subdistrict: "ช่องนนทรี", district: "ยานนาวา", detail: "ใช้การได้ปกติ", lat: 13.70516, lng: 100.54835, date: "7-Dec-69", inspector: "นายอานนท์ เดิมรัตนกุล", photo: "" },
+            { no: 175, mis: 325, code: "FH24016431", road: "นางลิ้นจี่", soi: "-", community: "มหาวิทยาลัยราชมงคลกรุงเทพ", status: "ปกติ", subdistrict: "ทุ่งมหาเมฆ", district: "สาทร", detail: "ใช้การได้ปกติ", lat: 13.71433, lng: 100.53724, date: "7-Dec-69", inspector: "นายอานนท์ เดิมรัตนกุล", photo: "" },
+            { no: 176, mis: 326, code: "FH24020547", road: "เย็นอากาศ", soi: "ประสาทสุข", community: "-", status: "ปกติ", subdistrict: "ช่องนนทรี", district: "ยานนาวา", detail: "ใช้การได้ปกติ", lat: 13.71447, lng: 100.54693, date: "7-Dec-69", inspector: "นายอานนท์ เดิมรัตนกุล", photo: "" },
+            { no: 177, mis: 327, code: "FH25002792", road: "รัชดาภิเษก", soi: "-", community: "-", status: "ปกติ", subdistrict: "ช่องนนทรี", district: "ยานนาวา", detail: "ปกติ", lat: 13.70340, lng: 100.54290, date: "9-Sep-68", inspector: "ผู้ดูแลระบบ02", photo: "" },
+            { no: 178, mis: 328, code: "FH26000518", road: "-", soi: "นราธิวาส 8 (อาคารสงเคราะห์ 6)", community: "-", status: "ชำรุด", subdistrict: "ทุ่งวัดดอน", district: "สาทร", detail: "ชำรุด", lat: 13.71450, lng: 100.53000, date: "22-Jul-69", inspector: "สถานีดับเพลิงและกู้ภัยปากคลองสาน", photo: "" },
+            { no: 179, mis: 329, code: "FH26000521", road: "-", soi: "จันทร์ 16 แยก 5", community: "วรรัตน์สัมพันธ์", status: "ชำรุด", subdistrict: "ทุ่งวัดดอน", district: "สาทร", detail: "ชำรุด", lat: 13.70940, lng: 100.53050, date: "22-Jul-69", inspector: "สถานีดับเพลิงและกู้ภัยปากคลองสาน", photo: "" },
+            { no: 180, mis: 330, code: "FH26000449", road: "พระราม 3", soi: "พระราม 3 68", community: "วัดช่องลม", status: "ชำรุด", subdistrict: "ช่องนนทรี", district: "ยานนาวา", detail: "ชำรุด", lat: 13.70340, lng: 100.54730, date: "22-Jul-69", inspector: "สถานีดับเพลิงและกู้ภัยปากคลองสาน", photo: "" },
+            { no: 181, mis: 331, code: "FH26000522", road: "-", soi: "สาทร 19", community: "บ้านแบบ", status: "ชำรุด", subdistrict: "ยานนาวา", district: "สาทร", detail: "ชำรุด", lat: 13.71760, lng: 100.51800, date: "22-Jul-69", inspector: "สถานีดับเพลิงและกู้ภัยปากคลองสาน", photo: "" },
+            { no: 182, mis: 332, code: "FH26000450", road: "รัชดาภิเษก", soi: "-", community: "กลางหมู่บ้านนางลิ้นจี่", status: "ชำรุด", subdistrict: "ช่องนนทรี", district: "ยานนาวา", detail: "ชำรุด", lat: 13.70340, lng: 100.54290, date: "22-Jul-69", inspector: "สถานีดับเพลิงและกู้ภัยปากคลองสาน", photo: "" },
+            { no: 183, mis: 333, code: "FH26000523", road: "-", soi: "สวนพลู 9", community: "-", status: "ชำรุด", subdistrict: "ทุ่งมหาเมฆ", district: "สาทร", detail: "ชำรุด", lat: 13.71710, lng: 100.53980, date: "22-Jul-69", inspector: "สถานีดับเพลิงและกู้ภัยปากคลองสาน", photo: "" },
+            { no: 184, mis: 334, code: "FH26000520", road: "-", soi: "จันทร์18/7แยก10", community: "-", status: "ชำรุด", subdistrict: "ทุ่งวัดดอน", district: "สาทร", detail: "ชำรุด", lat: 13.70980, lng: 100.52810, date: "22-Jul-69", inspector: "สถานีดับเพลิงและกู้ภัยปากคลองสาน", photo: "" },
+            { no: 185, mis: 335, code: "FH26000519", road: "-", soi: "นราธิวาส 10 (อาคารสงเคราะห์ 7)", community: "-", status: "ชำรุด", subdistrict: "ทุ่งวัดดอน", district: "สาทร", detail: "ชำรุด", lat: 13.71410, lng: 100.53180, date: "22-Jul-69", inspector: "สถานีดับเพลิงและกู้ภัยปากคลองสาน", photo: "" }
+        ];
+
+        let hydrantsData = [];
+        let currentFilter = 'all';
+        let activeItem = null;
+        let compressedBase64 = null;
+
+        function initApp() {
+            const sel1 = document.getElementById('editInspector1');
+            const sel2 = document.getElementById('editInspector2');
+            const sel3 = document.getElementById('editInspector3');
+
+            sel2.innerHTML = '<option value="">-- ไม่ระบุ (ไม่มีคนที่ 2) --</option>';
+            sel3.innerHTML = '<option value="">-- ไม่ระบุ (ไม่มีคนที่ 3) --</option>';
+
+            inspectorsList.forEach(name => {
+                [sel1, sel2, sel3].forEach(sel => {
+                    const opt = document.createElement('option');
+                    opt.value = name;
+                    opt.textContent = name;
+                    sel.appendChild(opt);
+                });
+            });
+
+            fetchDataFromSheets();
+            setInterval(() => fetchDataFromSheets(true), 30000);
+        }
+
+        async function fetchDataFromSheets(isSilent = false) {
+            if (!APPS_SCRIPT_URL || APPS_SCRIPT_URL.startsWith("วาง_URL")) {
+                hydrantsData = fallbackData;
+                applyFilters();
+                document.getElementById('loadingBox').classList.add('hidden');
+                document.getElementById('listSection').classList.remove('hidden');
+                document.getElementById('syncText').innerText = "โหมดออฟไลน์ (พร้อมออกรายงาน)";
+                return;
+            }
+
+            if (!isSilent) {
+                document.getElementById('loadingBox').classList.remove('hidden');
+            }
+            try {
+                const response = await fetch(APPS_SCRIPT_URL);
+                const json = await response.json();
+                if (json.status === 'success') {
+                    hydrantsData = json.data;
+                    applyFilters();
+                    document.getElementById('loadingBox').classList.add('hidden');
+                    document.getElementById('listSection').classList.remove('hidden');
+                    const now = new Date().toLocaleTimeString('th-TH', { hour: '2-digit', minute: '2-digit', second: '2-digit' });
+                    document.getElementById('lastSyncTime').innerText = `อัปเดตล่าสุด: ${now}`;
+                    document.getElementById('syncText').innerText = "เชื่อมต่อ Google Sheets แล้ว";
+                    document.getElementById('syncDot').className = "w-2 h-2 rounded-full bg-emerald-400 animate-pulse";
+                }
+            } catch (err) {
+                console.error(err);
+                document.getElementById('syncText').innerText = "การเชื่อมต่อขัดข้อง";
+                document.getElementById('syncDot').className = "w-2 h-2 rounded-full bg-amber-400";
+            }
+        }
+
+        function renderHydrants(data) {
+            const listContainer = document.getElementById('hydrantsList');
+            listContainer.innerHTML = '';
+
+            let normalCount = 0, brokenCount = 0;
+            hydrantsData.forEach(item => {
+                if (item.status === 'ปกติ') normalCount++;
+                else brokenCount++;
+            });
+
+            data.forEach((item) => {
+                const card = document.createElement('div');
+                card.className = "bg-white rounded-2xl p-3.5 border border-slate-200 shadow-sm flex flex-col gap-2.5";
+                
+                const statusBadge = item.status === 'ปกติ' 
+                    ? `<span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-semibold bg-emerald-50 text-emerald-700"><span class="w-1.5 h-1.5 rounded-full bg-emerald-500"></span> ปกติ</span>`
+                    : `<span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-semibold bg-sky-50 text-sky-700"><span class="w-1.5 h-1.5 rounded-full bg-sky-500"></span> ชำรุด</span>`;
+
+                const photoHtml = item.photo 
+                    ? `<div class="mt-1"><a href="${item.photo}" target="_blank"><img src="${item.photo}" class="h-20 rounded-lg border border-slate-200 object-cover"></a></div>` 
+                    : '';
+
+                card.innerHTML = `
+                    <div class="space-y-1">
+                        <div class="flex justify-between items-start gap-2">
+                            <div class="flex items-center gap-1.5 flex-wrap">
+                                <span class="bg-slate-100 text-slate-700 font-bold px-2 py-0.5 rounded text-[11px] font-mono">No. ${item.no}</span>
+                                <h4 class="font-bold text-slate-800 text-sm font-mono">${item.code}</h4>
+                            </div>
+                            <div class="flex items-center gap-1.5 shrink-0">
+                                <span class="text-[11px] font-semibold px-1.5 py-0.5 bg-slate-100 text-slate-600 rounded">MIS #${item.mis}</span>
+                                ${statusBadge}
+                            </div>
+                        </div>
+                        <p class="text-xs text-slate-600">ถนน: <span class="font-medium text-slate-800">${item.road}</span> ${item.soi && item.soi !== '-' ? '| ซอย: ' + item.soi : ''}</p>
+                        ${item.location && item.location !== '-' ? `<p class="text-xs text-slate-600">จุดติดตั้ง: <span class="font-medium text-slate-800">${item.location}</span></p>` : ''}
+                        <p class="text-xs text-slate-500">แขวง${item.subdistrict} เขต${item.district} ${item.community && item.community !== '-' ? '• ' + item.community : ''}</p>
+                        <p class="text-xs text-slate-500">ผลตรวจ: <span class="text-slate-700 font-medium">${item.detail}</span></p>
+                        ${photoHtml}
+                    </div>
+                    <div class="pt-2.5 border-t border-slate-100 flex items-center justify-between gap-2">
+                        <span class="text-[11px] text-slate-400 truncate max-w-[140px]">${item.date} • ${item.inspector}</span>
+                        <div class="flex items-center gap-1.5">
+                            <button onclick="openReportDirect('${item.code}')" class="bg-slate-100 hover:bg-slate-200 text-slate-700 px-2.5 py-1.5 rounded-xl text-xs font-semibold" title="ดูแบบรายงาน">📄 รายงาน</button>
+                            <a href="https://www.google.com/maps/dir/?api=1&destination=${item.lat},${item.lng}" target="_blank" class="bg-blue-50 text-blue-700 px-2.5 py-1.5 rounded-xl text-xs font-semibold">🧭 นำทาง</a>
+                            <button onclick="openInspectModal('${item.code}')" class="bg-red-600 text-white px-3 py-1.5 rounded-xl text-xs font-semibold shadow-xs">📝 ตรวจเช็ค</button>
+                        </div>
+                    </div>
+                `;
+                listContainer.appendChild(card);
+            });
+
+            document.getElementById('stat-total').innerText = hydrantsData.length;
+            document.getElementById('stat-normal').innerText = normalCount;
+            document.getElementById('stat-broken').innerText = brokenCount;
+            document.getElementById('list-count').innerText = `รายการหัวจ่ายน้ำ (${data.length})`;
+        }
+
+        function filterByStatus(status) {
+            currentFilter = status;
+            applyFilters();
+        }
+
+        function applyFilters() {
+            const kw = document.getElementById('searchInput').value.toLowerCase();
+            const filtered = hydrantsData.filter(item => {
+                const matchStatus = currentFilter === 'all' || item.status === currentFilter;
+                const matchKw = String(item.code).toLowerCase().includes(kw) ||
+                                String(item.no).includes(kw) ||
+                                String(item.road).toLowerCase().includes(kw) ||
+                                String(item.soi).toLowerCase().includes(kw) ||
+                                String(item.location || '').toLowerCase().includes(kw) ||
+                                String(item.community).toLowerCase().includes(kw);
+                return matchStatus && matchKw;
+            });
+            renderHydrants(filtered);
+        }
+
+        function openInspectModal(code) {
+            activeItem = hydrantsData.find(h => h.code === code);
+            if (!activeItem) return;
+
+            document.getElementById('modalTitle').innerText = `ตรวจเช็คหัวจ่ายน้ำ (No. ${activeItem.no})`;
+            document.getElementById('modalSubtitle').innerText = `รหัส: ${activeItem.code} | MIS #${activeItem.mis}`;
+            updateModalLocationPreview();
+            document.getElementById('modalCoordsText').innerText = `พิกัด: ${activeItem.lat}, ${activeItem.lng}`;
+
+            // ตั้งค่าเริ่มต้นช่องแก้ไขสถานที่ติดตั้ง (ปิดไว้ก่อน เลือกติ๊กเปิดแก้ได้ตามต้องการ)
+            document.getElementById('toggleEditLocation').checked = false;
+            document.getElementById('editLocationFields').classList.add('hidden');
+            document.getElementById('editLocationDetail').value = (activeItem.location && activeItem.location !== '-') ? activeItem.location : '';
+            document.getElementById('editRoad').value = activeItem.road || '-';
+            document.getElementById('editSoi').value = activeItem.soi || '-';
+            document.getElementById('editCommunity').value = activeItem.community || '-';
+            document.getElementById('editSubdistrict').value = activeItem.subdistrict || '';
+            document.getElementById('editDistrict').value = activeItem.district || '';
+
+            selectStatus(activeItem.status);
+            document.getElementById('editDetail').value = activeItem.detail || '';
+            document.getElementById('editDate').value = new Date().toLocaleDateString('th-TH', { day: 'numeric', month: 'long', year: 'numeric' });
+
+            const existingNames = String(activeItem.inspector || '').split(',').map(s => s.trim()).filter(Boolean);
+            document.getElementById('editInspector1').value = inspectorsList.includes(existingNames[0]) ? existingNames[0] : inspectorsList[0];
+            document.getElementById('editInspector2').value = inspectorsList.includes(existingNames[1]) ? existingNames[1] : '';
+            document.getElementById('editInspector3').value = inspectorsList.includes(existingNames[2]) ? existingNames[2] : '';
+
+            compressedBase64 = null;
+            if (activeItem.photo) {
+                document.getElementById('photoPreview').src = activeItem.photo;
+                document.getElementById('photoPreviewContainer').classList.remove('hidden');
+            } else {
+                document.getElementById('photoPreviewContainer').classList.add('hidden');
+                document.getElementById('photoInput').value = '';
+            }
+
+            document.getElementById('inspectModal').classList.remove('hidden');
+        }
+
+        function closeModal() {
+            document.getElementById('inspectModal').classList.add('hidden');
+        }
+
+        function updateModalLocationPreview() {
+            if (!activeItem) return;
+            const parts = [];
+            if (activeItem.location && activeItem.location !== '-') parts.push(activeItem.location);
+            if (activeItem.road && activeItem.road !== '-') parts.push('ถนน' + activeItem.road);
+            if (activeItem.soi && activeItem.soi !== '-') parts.push('ซอย ' + activeItem.soi);
+            if (activeItem.community && activeItem.community !== '-') parts.push('ชุมชน' + activeItem.community);
+            parts.push('แขวง' + (activeItem.subdistrict || '-'));
+            parts.push('เขต' + (activeItem.district || '-'));
+            document.getElementById('modalLocationText').innerText = parts.join(' ');
+        }
+
+        function toggleLocationEdit() {
+            const isChecked = document.getElementById('toggleEditLocation').checked;
+            const box = document.getElementById('editLocationFields');
+            if (isChecked) {
+                box.classList.remove('hidden');
+            } else {
+                box.classList.add('hidden');
+            }
+        }
+
+        function processPhoto(event) {
+            const file = event.target.files[0];
+            if (!file) return;
+            const reader = new FileReader();
+            reader.onload = function(e) {
+                const img = new Image();
+                img.onload = function() {
+                    const canvas = document.createElement('canvas');
+                    const MAX_WIDTH = 800;
+                    const scale = MAX_WIDTH / img.width;
+                    canvas.width = MAX_WIDTH;
+                    canvas.height = img.height * scale;
+                    const ctx = canvas.getContext('2d');
+                    ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+                    compressedBase64 = canvas.toDataURL('image/jpeg', 0.75);
+                    document.getElementById('photoPreview').src = compressedBase64;
+                    document.getElementById('photoPreviewContainer').classList.remove('hidden');
+                };
+                img.src = e.target.result;
+            };
+            reader.readAsDataURL(file);
+        }
+
+        function removePhoto() {
+            compressedBase64 = null;
+            if (activeItem) activeItem.photo = '';
+            document.getElementById('photoInput').value = '';
+            document.getElementById('photoPreviewContainer').classList.add('hidden');
+        }
+
+        function selectStatus(status) {
+            document.getElementById('selectedStatus').value = status;
+            const btnNormal = document.getElementById('btnStatusNormal');
+            const btnBroken = document.getElementById('btnStatusBroken');
+            const allCheckIds = ['chk_1_1', 'chk_1_2', 'chk_1_3', 'chk_2_1', 'chk_2_2', 'chk_3_1', 'chk_3_2', 'chk_4'];
+
+            if (status === 'ปกติ') {
+                btnNormal.className = "py-2.5 px-3 rounded-xl border-2 border-emerald-500 bg-emerald-50 text-emerald-700 font-bold text-xs sm:text-sm flex items-center justify-center gap-1.5";
+                btnBroken.className = "py-2.5 px-3 rounded-xl border-2 border-slate-200 bg-white text-slate-600 font-medium text-xs sm:text-sm flex items-center justify-center gap-1.5";
+                allCheckIds.forEach(id => document.getElementById(id).checked = true);
+            } else {
+                btnNormal.className = "py-2.5 px-3 rounded-xl border-2 border-slate-200 bg-white text-slate-600 font-medium text-xs sm:text-sm flex items-center justify-center gap-1.5";
+                btnBroken.className = "py-2.5 px-3 rounded-xl border-2 border-sky-500 bg-sky-50 text-sky-700 font-bold text-xs sm:text-sm flex items-center justify-center gap-1.5";
+            }
+        }
+
+        function onPresetChange() {
+            const val = document.getElementById('detailPreset').value;
+            document.getElementById('editDetail').value = val !== 'อื่นๆ' ? val : '';
+
+            if (val.includes('ฝาเปิดอยู่บนพื้นผิวถนน')) {
+                document.getElementById('chk_2_1').checked = false;
+                document.getElementById('chk_2_2').checked = false;
+                selectStatus('ชำรุด');
+            } else if (val.includes('บ่อวาล์วลึก') || val.includes('วาล์วลอย')) {
+                document.getElementById('chk_3_1').checked = false;
+                selectStatus('ชำรุด');
+            } else if (val.includes('ชำรุด')) {
+                document.getElementById('chk_4').checked = false;
+                selectStatus('ชำรุด');
+            } else if (val === 'ใช้การได้ปกติ') {
+                selectStatus('ปกติ');
+            }
+        }
+
+        async function saveInspection(e) {
+            e.preventDefault();
+            if (!activeItem) return;
+
+            const newStatus = document.getElementById('selectedStatus').value;
+            const newDetail = document.getElementById('editDetail').value;
+            const newDate = document.getElementById('editDate').value;
+
+            const insp1 = document.getElementById('editInspector1').value;
+            const insp2 = document.getElementById('editInspector2').value;
+            const insp3 = document.getElementById('editInspector3').value;
+
+            const inspectorsArray = [insp1, insp2, insp3].filter(Boolean);
+            const combinedInspectors = inspectorsArray.join(', ');
+
+            const checklistState = {
+                c1_1: document.getElementById('chk_1_1').checked,
+                c1_2: document.getElementById('chk_1_2').checked,
+                c1_3: document.getElementById('chk_1_3').checked,
+                c2_1: document.getElementById('chk_2_1').checked,
+                c2_2: document.getElementById('chk_2_2').checked,
+                c3_1: document.getElementById('chk_3_1').checked,
+                c3_2: document.getElementById('chk_3_2').checked,
+                c4: document.getElementById('chk_4').checked,
+            };
+
+            const finalPhoto = compressedBase64 || activeItem.photo || '';
+
+            // ตรวจสอบว่าผู้ใช้เลือกแก้ไขสถานที่ติดตั้งหรือไม่
+            const isEditingLocation = document.getElementById('toggleEditLocation').checked;
+            if (isEditingLocation) {
+                const newLocDetail = document.getElementById('editLocationDetail').value.trim();
+                const newRoad = document.getElementById('editRoad').value.trim();
+                const newSoi = document.getElementById('editSoi').value.trim();
+                const newCommunity = document.getElementById('editCommunity').value.trim();
+                const newSubdistrict = document.getElementById('editSubdistrict').value.trim();
+                const newDistrict = document.getElementById('editDistrict').value.trim();
+
+                activeItem.location = newLocDetail || '-';
+                activeItem.road = newRoad || '-';
+                activeItem.soi = newSoi || '-';
+                activeItem.community = newCommunity || '-';
+                if (newSubdistrict) activeItem.subdistrict = newSubdistrict;
+                if (newDistrict) activeItem.district = newDistrict;
+            }
+
+            activeItem.status = newStatus;
+            activeItem.detail = newDetail;
+            activeItem.date = newDate;
+            activeItem.inspector = combinedInspectors;
+            activeItem.photo = finalPhoto;
+            activeItem.checklist = checklistState;
+
+            if (!APPS_SCRIPT_URL || APPS_SCRIPT_URL.startsWith("วาง_URL")) {
+                applyFilters();
+                closeModal();
+                showReportModal(activeItem, inspectorsArray, checklistState);
+                return;
+            }
+
+            const btn = document.getElementById('btnSubmit');
+            btn.disabled = true;
+            btn.innerHTML = '⏳ กำลังบันทึกและสร้างรายงาน...';
+
+            const payload = {
+                code: activeItem.code,
+                status: newStatus,
+                detail: newDetail,
+                date: newDate,
+                inspector: combinedInspectors,
+                location: activeItem.location || '-',
+                road: activeItem.road || '-',
+                soi: activeItem.soi || '-',
+                community: activeItem.community || '-',
+                subdistrict: activeItem.subdistrict || '-',
+                district: activeItem.district || '-',
+                locationEdited: isEditingLocation,
+                photoBase64: compressedBase64,
+                existingPhoto: activeItem.photo
+            };
+
+            try {
+                const response = await fetch(APPS_SCRIPT_URL, {
+                    method: 'POST',
+                    body: JSON.stringify(payload)
+                });
+                const res = await response.json();
+                if (res.status === 'success') {
+                    if (res.photoUrl) activeItem.photo = res.photoUrl;
+                    closeModal();
+                    await fetchDataFromSheets(true);
+                    showReportModal(activeItem, inspectorsArray, checklistState);
+                } else {
+                    alert('เกิดข้อผิดพลาด: ' + res.message);
+                }
+            } catch (err) {
+                alert('ไม่สามารถเชื่อมต่อเซิร์ฟเวอร์ได้ แต่ระบบจะเปิดรายงานฉบับร่างให้ทันที');
+                closeModal();
+                showReportModal(activeItem, inspectorsArray, checklistState);
+            } finally {
+                btn.disabled = false;
+                btn.innerHTML = '💾 บันทึกและสร้างรายงาน';
+            }
+        }
+
+        function openReportDirect(code) {
+            const item = hydrantsData.find(h => h.code === code);
+            if (!item) return;
+            const inspArr = String(item.inspector || '').split(',').map(s => s.trim()).filter(Boolean);
+            const isNormal = item.status === 'ปกติ';
+            const defaultChecklist = item.checklist || {
+                c1_1: true, c1_2: true, c1_3: true,
+                c2_1: isNormal, c2_2: isNormal,
+                c3_1: isNormal, c3_2: isNormal,
+                c4: isNormal
+            };
+            showReportModal(item, inspArr, defaultChecklist);
+        }
+
+        function showReportModal(item, inspectorsArray, checklist) {
+            document.getElementById('repDate').innerText = item.date || '-';
+            document.getElementById('repNo').innerText = item.no || '-';
+            document.getElementById('repCode').innerText = item.code || '-';
+
+            const locParts = [];
+            if (item.location && item.location !== '-') locParts.push(item.location);
+            if (item.soi && item.soi !== '-') locParts.push('ซอย ' + item.soi);
+            if (item.road && item.road !== '-') locParts.push('ถนน' + item.road);
+            if (item.community && item.community !== '-') locParts.push('ชุมชน' + item.community);
+            document.getElementById('repLocation').innerText = locParts.join(' ') || '-';
+
+            document.getElementById('repSubdistrict').innerText = item.subdistrict || '-';
+            document.getElementById('repDistrict').innerText = item.district || '-';
+            document.getElementById('repCoords').innerText = `${item.lat}, ${item.lng}`;
+
+            const mapItems = [
+                ['1_1', checklist.c1_1],
+                ['1_2', checklist.c1_2],
+                ['1_3', checklist.c1_3],
+                ['2_1', checklist.c2_1],
+                ['2_2', checklist.c2_2],
+                ['3_1', checklist.c3_1],
+                ['3_2', checklist.c3_2],
+                ['4',   checklist.c4]
+            ];
+
+            mapItems.forEach(([key, isOk]) => {
+                document.getElementById(`rep_${key}_ok`).innerText = isOk ? '✓' : '';
+                document.getElementById(`rep_${key}_fix`).innerText = !isOk ? '✓' : '';
+                document.getElementById(`rep_${key}_note`).innerText = !isOk ? 'ต้องปรับปรุงแก้ไข' : '';
+            });
+
+            document.getElementById('repSuggestion').innerText = item.detail || 'ใช้การได้ปกติ';
+
+            // ใส่รายชื่อผู้ตรวจสอบสูงสุด 3 คน (เว้นเส้นประสะอาดตาหากไม่มีคนที่ 2 หรือ 3)
+            document.getElementById('repInsp1').innerText = inspectorsArray[0] || '\u00A0';
+            document.getElementById('repInsp2').innerText = inspectorsArray[1] || '\u00A0';
+            document.getElementById('repInsp3').innerText = inspectorsArray[2] || '\u00A0';
+            document.getElementById('repSignerName').innerText = inspectorsArray[0] || '\u00A0';
+
+            const photoBox = document.getElementById('repPhotoBox');
+            if (item.photo) {
+                photoBox.innerHTML = `<img src="${item.photo}" class="max-h-[175px] w-auto object-contain rounded border border-slate-300">`;
+            } else {
+                photoBox.innerHTML = `<span class="text-xs text-slate-400 italic">(ไม่มีภาพถ่ายแนบในการตรวจครั้งนี้)</span>`;
+            }
+
+            document.getElementById('reportModal').classList.remove('hidden');
+        }
+
+        function closeReportModal() {
+            document.getElementById('reportModal').classList.add('hidden');
+        }
+
+        window.onload = initApp;
+    </script>
+</body>
+</html>
+
 </head>
 <body class="bg-slate-100 text-slate-800 min-h-screen pb-12">
 
