@@ -838,17 +838,28 @@
                 const json = await response.json();
                 if (json.status === 'success') {
                     const prevCustomLocMap = {};
+                    const prevChecklistMap = {};
                     hydrantsData.forEach(h => {
                         if (h._locationCustomSaved && h.location && h.location !== '-') {
                             prevCustomLocMap[String(h.code)] = h.location;
                         }
+                        if (h.checklist) {
+                            prevChecklistMap[String(h.code)] = h.checklist;
+                        }
                     });
                     hydrantsData = json.data.map(h => {
-                        const savedLoc = prevCustomLocMap[String(h.code)];
+                        const codeKey = String(h.code);
+                        const savedLoc = prevCustomLocMap[codeKey];
+                        const storedChk = prevChecklistMap[codeKey] || loadSavedChecklist(codeKey);
+                        const merged = { ...h };
                         if (savedLoc && (!h.location || h.location === '-')) {
-                            return { ...h, location: savedLoc, _locationCustomSaved: true };
+                            merged.location = savedLoc;
+                            merged._locationCustomSaved = true;
                         }
-                        return h;
+                        if (storedChk && !merged.checklist) {
+                            merged.checklist = storedChk;
+                        }
+                        return merged;
                     });
                     applyFilters();
                     document.getElementById('loadingBox').classList.add('hidden');
@@ -963,6 +974,11 @@
             document.getElementById('editDistrict').value = activeItem.district || '';
 
             selectStatus(activeItem.status);
+            const savedChk = activeItem.checklist || loadSavedChecklist(activeItem.code);
+            if (savedChk) {
+                activeItem.checklist = savedChk;
+                applyChecklistToForm(savedChk);
+            }
             document.getElementById('editDetail').value = activeItem.detail || '';
             setDatePickerFromRaw(activeItem.date);
 
@@ -1238,6 +1254,7 @@
             activeItem.inspector = combinedInspectors;
             activeItem.photo = finalPhoto;
             activeItem.checklist = checklistState;
+            saveChecklistToStorage(activeItem.code, checklistState);
 
             if (!APPS_SCRIPT_URL || APPS_SCRIPT_URL.startsWith("วาง_URL")) {
                 applyFilters();
@@ -1264,6 +1281,7 @@
                 subdistrict: activeItem.subdistrict || '-',
                 district: activeItem.district || '-',
                 locationEdited: isEditingLocation,
+                checklist: checklistState,
                 photoBase64: compressedBase64,
                 existingPhoto: activeItem.photo
             };
@@ -1290,10 +1308,69 @@
             }
         }
 
+        const CHECKLIST_STORAGE_PREFIX = 'fh_tm_checklist_v1_';
+
+        function saveChecklistToStorage(code, checklistObj) {
+            if (!code || !checklistObj) return;
+            try {
+                localStorage.setItem(CHECKLIST_STORAGE_PREFIX + String(code), JSON.stringify(checklistObj));
+            } catch (err) {
+                console.warn('Cannot save checklist to localStorage:', err);
+            }
+        }
+
+        function loadSavedChecklist(code) {
+            if (!code) return null;
+            try {
+                const raw = localStorage.getItem(CHECKLIST_STORAGE_PREFIX + String(code));
+                if (!raw) return null;
+                const parsed = JSON.parse(raw);
+                if (parsed && typeof parsed === 'object') {
+                    return {
+                        c1_1: parsed.c1_1 !== false,
+                        c1_2: parsed.c1_2 !== false,
+                        c1_3: parsed.c1_3 !== false,
+                        c2_1: Boolean(parsed.c2_1),
+                        c2_2: Boolean(parsed.c2_2),
+                        c3_1: Boolean(parsed.c3_1),
+                        c3_2: Boolean(parsed.c3_2),
+                        c4:   Boolean(parsed.c4)
+                    };
+                }
+            } catch (err) {
+                console.warn('Cannot read checklist from localStorage:', err);
+            }
+            return null;
+        }
+
+        function applyChecklistToForm(chk) {
+            if (!chk) return;
+            const pairs = [
+                ['chk_1_1', chk.c1_1],
+                ['chk_1_2', chk.c1_2],
+                ['chk_1_3', chk.c1_3],
+                ['chk_2_1', chk.c2_1],
+                ['chk_2_2', chk.c2_2],
+                ['chk_3_1', chk.c3_1],
+                ['chk_3_2', chk.c3_2],
+                ['chk_4',   chk.c4]
+            ];
+            pairs.forEach(([id, val]) => {
+                const el = document.getElementById(id);
+                if (el && typeof val === 'boolean') {
+                    el.checked = val;
+                }
+            });
+        }
+
         // คำนวณสถานะรายการย่อย 1.1 - 4 ให้ตรงกับช่องตรวจเช็คเสมอเมื่อกดปุ่ม "รายงาน"
         function deriveChecklistFromItem(item) {
             if (item && item.checklist) {
                 return item.checklist;
+            }
+            const stored = item && item.code ? loadSavedChecklist(item.code) : null;
+            if (stored) {
+                return stored;
             }
             const status = String(item.status || 'ปกติ').trim();
             const detail = String(item.detail || '').trim();
